@@ -7,12 +7,11 @@ from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from django.db.models import Case, When, Value, IntegerField, Count, Exists, OuterRef, BooleanField, Q
-from app_telegram.models import TGUser, Article, TeamMemberYashilQullar, Comment
-from .serializers import ProfileSerializer, ArticleListSerializer, ArticleDetailSerializer, TeamMemberSerializer, CommentCreateSerializer, CommentEditSerializer
+from app_telegram.models import TGUser, Article, TeamMemberYashilQullar
+from .serializers import ProfileSerializer, ArticleListSerializer, ArticleDetailSerializer, TeamMemberSerializer
 from rest_framework import viewsets
-from app_telegram.models import ArticleLike, CommentLike, EcoProject, ProjectParticipation, Partner
-from app_telegram.models import EcoProjectComment, EcoProjectLike, EcoProjectCommentLike
-from .serializers import EcoProjectCommentCreateSerializer,EcoProjectSerializer, RegionTeamMemberSerializer, PartnerSerializer, LeaderboardEntrySerializer, EcoProjectCommentEditSerializer
+from app_telegram.models import EcoProject, ProjectParticipation, Partner
+from .serializers import EcoProjectSerializer, RegionTeamMemberSerializer, PartnerSerializer, LeaderboardEntrySerializer
 from .authentication import CustomRefreshToken, TGUserJWTAuthentication
 
 class TelegramLoginView(views.APIView):
@@ -93,8 +92,6 @@ class TelegramLoginView(views.APIView):
         }, status=status.HTTP_200_OK)
 
 
-
-
 class LogoutView(views.APIView):
     """
     POST /api/auth/logout/
@@ -158,22 +155,12 @@ class ArticleViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_field = 'slug'
 
     def get_queryset(self):
-        # select_related('author') + prefetch_related('tags') убирают N+1 на
-        # каждую статью в списке; annotate() считает comments_count/
-        # is_liked_by_me одним запросом вместо отдельного SELECT на строку.
+        # автор, теги и число фото — без отдельного запроса на каждую статью в списке
         qs = Article.objects.select_related('author').prefetch_related('tags')
         if self.action == 'retrieve':
             qs = qs.prefetch_related('gallery_images')
-        qs = qs.annotate(comments_count_annotated=Count('comments', distinct=True))
-
-        user = self.request.user
-        if getattr(user, 'is_authenticated', False):
-            qs = qs.annotate(
-                is_liked_by_me_annotated=Exists(ArticleLike.objects.filter(article=OuterRef('pk'), user=user))
-            )
         else:
-            qs = qs.annotate(is_liked_by_me_annotated=Value(False, output_field=BooleanField()))
-
+            qs = qs.annotate(gallery_count=Count('gallery_images', distinct=True))
         return qs.order_by('-created_at')
 
     def get_serializer_class(self):
@@ -181,64 +168,6 @@ class ArticleViewSet(viewsets.ReadOnlyModelViewSet):
             return ArticleDetailSerializer
         return ArticleListSerializer
 
-class CommentCreateView(generics.CreateAPIView):
-    serializer_class = CommentCreateSerializer
-    permission_classes = [IsAuthenticated]
-    authentication_classes = [TGUserJWTAuthentication]
- 
-    def perform_create(self, serializer):
-        slug = self.kwargs.get('slug')
-        article = get_object_or_404(Article, slug=slug)
-        serializer.save(user=self.request.user, article=article)
- 
-    def get_serializer_context(self):
-        # ВАЖНО: без этого is_liked_by_me/user_photo не работали бы
-        # даже там, где сериализатор их использует.
-        ctx = super().get_serializer_context()
-        return ctx
-
-
-class ArticleLikeView(views.APIView):
-    """
-    POST /blog/<slug>/like/
-    Переключает лайк: если юзер ещё не лайкал — ставит лайк, если уже
-    лайкал — снимает. Возвращает актуальные likes_count и liked.
-    """
-    permission_classes = [IsAuthenticated]
-    authentication_classes = [TGUserJWTAuthentication]
- 
-    def post(self, request, slug):
-        article = get_object_or_404(Article, slug=slug)
-        like, created = ArticleLike.objects.get_or_create(article=article, user=request.user)
-        if created:
-            article.likes_count += 1
-            liked = True
-        else:
-            like.delete()
-            article.likes_count = max(0, article.likes_count - 1)
-            liked = False
-        article.save(update_fields=['likes_count'])
-        return Response({"likes_count": article.likes_count, "liked": liked}, status=status.HTTP_200_OK)
- 
- 
-class CommentLikeView(views.APIView):
-    """POST /comment/<id>/like/ — тот же toggle-паттерн для комментариев."""
-    permission_classes = [IsAuthenticated]
-    authentication_classes = [TGUserJWTAuthentication]
- 
-    def post(self, request, pk):
-        comment = get_object_or_404(Comment, pk=pk)
-        like, created = CommentLike.objects.get_or_create(comment=comment, user=request.user)
-        if created:
-            comment.likes_count += 1
-            liked = True
-        else:
-            like.delete()
-            comment.likes_count = max(0, comment.likes_count - 1)
-            liked = False
-        comment.save(update_fields=['likes_count'])
-        return Response({"likes_count": comment.likes_count, "liked": liked}, status=status.HTTP_200_OK)
-    
 
 import uuid
 from app_telegram.models import LoginToken
@@ -285,8 +214,6 @@ class LoginTokenStatusView(views.APIView):
             })
 
         return Response({"status": lt.status})
-    
-
 
 
 """
@@ -395,8 +322,8 @@ class EcoProjectViewSet(viewsets.ReadOnlyModelViewSet):
     authentication_classes = [TGUserJWTAuthentication]
 
     def get_queryset(self):
-        # Считаем participants_count/comments_count и проверяем is_joined/
-        # is_liked_by_me одним annotate() на весь список — раньше это было
+        # Считаем participants_count и проверяем is_joined
+        # одним annotate() на весь список — раньше это было
         # 4 отдельных запроса НА КАЖДЫЙ проект в списке.
         # gallery_images нужен и в list, и в retrieve — EcoProjectSerializer
         # (в отличие от Article) один и тот же для обоих экшенов, поэтому
@@ -404,7 +331,6 @@ class EcoProjectViewSet(viewsets.ReadOnlyModelViewSet):
         qs = EcoProject.objects.filter(is_active=True).prefetch_related('gallery_images')
 
         qs = qs.annotate(
-            comments_count_annotated=Count('comments', distinct=True),
             participants_count_annotated=Count(
                 'participants',
                 filter=Q(participants__status__in=['approved', 'attended']),
@@ -415,12 +341,10 @@ class EcoProjectViewSet(viewsets.ReadOnlyModelViewSet):
         user = self.request.user
         if getattr(user, 'is_authenticated', False):
             qs = qs.annotate(
-                is_liked_by_me_annotated=Exists(EcoProjectLike.objects.filter(project=OuterRef('pk'), user=user)),
                 is_joined_annotated=Exists(ProjectParticipation.objects.filter(project=OuterRef('pk'), user=user)),
             )
         else:
             qs = qs.annotate(
-                is_liked_by_me_annotated=Value(False, output_field=BooleanField()),
                 is_joined_annotated=Value(False, output_field=BooleanField()),
             )
 
@@ -448,114 +372,7 @@ class JoinProjectView(views.APIView):
             "status": participation.status,
             "created": created,
         }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
- 
 
-class EcoProjectLikeView(views.APIView):
-    """POST /projects/<id>/like/ — toggle, как и у статей."""
-    permission_classes = [IsAuthenticated]
-    authentication_classes = [TGUserJWTAuthentication]
- 
-    def post(self, request, pk):
-        project = get_object_or_404(EcoProject, pk=pk)
-        like, created = EcoProjectLike.objects.get_or_create(project=project, user=request.user)
-        if created:
-            project.likes_count += 1
-            liked = True
-        else:
-            like.delete()
-            project.likes_count = max(0, project.likes_count - 1)
-            liked = False
-        project.save(update_fields=['likes_count'])
-        return Response({"likes_count": project.likes_count, "liked": liked}, status=status.HTTP_200_OK)
- 
- 
-class EcoProjectCommentCreateView(generics.CreateAPIView):
-    """POST /projects/<id>/comment/"""
-    serializer_class = EcoProjectCommentCreateSerializer
-    permission_classes = [IsAuthenticated]
-    authentication_classes = [TGUserJWTAuthentication]
- 
-    def perform_create(self, serializer):
-        project = get_object_or_404(EcoProject, pk=self.kwargs.get('pk'))
-        serializer.save(user=self.request.user, project=project)
- 
- 
-class EcoProjectCommentLikeView(views.APIView):
-    """POST /project-comment/<id>/like/"""
-    permission_classes = [IsAuthenticated]
-    authentication_classes = [TGUserJWTAuthentication]
- 
-    def post(self, request, pk):
-        comment = get_object_or_404(EcoProjectComment, pk=pk)
-        like, created = EcoProjectCommentLike.objects.get_or_create(comment=comment, user=request.user)
-        if created:
-            comment.likes_count += 1
-            liked = True
-        else:
-            like.delete()
-            comment.likes_count = max(0, comment.likes_count - 1)
-            liked = False
-        comment.save(update_fields=['likes_count'])
-        return Response({"likes_count": comment.likes_count, "liked": liked}, status=status.HTTP_200_OK)
-    
-class CommentDeleteView(generics.DestroyAPIView):
-    """DELETE /comment/<id>/delete/ — только автор комментария или админ."""
-    queryset = Comment.objects.all()
-    permission_classes = [IsAuthenticated]
-    authentication_classes = [TGUserJWTAuthentication]
-
-    def get_object(self):
-        obj = super().get_object()
-        if obj.user_id != self.request.user.id and not self.request.user.is_admin:
-            from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied("You can only delete your own comments.")
-        return obj
-
-
-class CommentEditView(generics.UpdateAPIView):
-    """PATCH /comment/<id>/edit/ — только автор комментария или админ, только текст."""
-    queryset = Comment.objects.all()
-    serializer_class = CommentEditSerializer
-    permission_classes = [IsAuthenticated]
-    authentication_classes = [TGUserJWTAuthentication]
-    http_method_names = ['patch', 'options']
-
-    def get_object(self):
-        obj = super().get_object()
-        if obj.user_id != self.request.user.id and not self.request.user.is_admin:
-            from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied("You can only edit your own comments.")
-        return obj
-
-
-class EcoProjectCommentDeleteView(generics.DestroyAPIView):
-    """DELETE /project-comment/<id>/delete/ — то же самое для комментариев проектов."""
-    queryset = EcoProjectComment.objects.all()
-    permission_classes = [IsAuthenticated]
-    authentication_classes = [TGUserJWTAuthentication]
-
-    def get_object(self):
-        obj = super().get_object()
-        if obj.user_id != self.request.user.id and not self.request.user.is_admin:
-            from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied("You can only delete your own comments.")
-        return obj
-
-
-class EcoProjectCommentEditView(generics.UpdateAPIView):
-    """PATCH /project-comment/<id>/edit/ — то же самое для комментариев проектов."""
-    queryset = EcoProjectComment.objects.all()
-    serializer_class = EcoProjectCommentEditSerializer
-    permission_classes = [IsAuthenticated]
-    authentication_classes = [TGUserJWTAuthentication]
-    http_method_names = ['patch', 'options']
-
-    def get_object(self):
-        obj = super().get_object()
-        if obj.user_id != self.request.user.id and not self.request.user.is_admin:
-            from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied("You can only edit your own comments.")
-        return obj
 
 class RegionTeamView(generics.ListAPIView):
     serializer_class = RegionTeamMemberSerializer

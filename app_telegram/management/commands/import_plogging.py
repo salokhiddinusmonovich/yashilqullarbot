@@ -1,0 +1,96 @@
+"""
+Фотоотчёты и новости из канала @yashilqollar и чатов плоггингов → блог сайта.
+
+    docker compose exec web python manage.py import_plogging            # добавить
+    docker compose exec web python manage.py import_plogging --dry-run  # только показать
+    docker compose exec web python manage.py import_plogging --undo     # убрать добавленные этой командой
+
+Тексты и фото лежат рядом: app_telegram/blog_seed/. Повторный запуск безопасен: пост с таким slug
+уже есть → не трогаем (правки из админки не затираются). Схему БД не меняет.
+"""
+import json
+from datetime import datetime, time
+from pathlib import Path
+
+from django.core.files import File
+from django.core.management.base import BaseCommand
+from django.db import transaction
+from django.utils import timezone
+
+from app_telegram.models import Article, ArticleImage, Tag
+from app_telegram.thumbs import thumb_url
+
+SEED = Path(__file__).resolve().parents[2] / "blog_seed"
+TAGS = {
+    "plogging": ("Plogging", "Плоггинг", "Plogging"),
+    "news": ("Yangiliklar", "Новости", "News"),
+    "team": ("Jamoa", "Команда", "Team"),
+    "eco": ("Eko-tadbirlar", "Эко-мероприятия", "Eco events"),
+}
+LANGS = ("uz", "ru", "en")
+
+
+class Command(BaseCommand):
+    help = "Фотоотчёты о плоггингах из канала в блог (повторный запуск безопасен)"
+
+    def add_arguments(self, parser):
+        parser.add_argument("--dry-run", action="store_true", help="ничего не менять, только показать")
+        parser.add_argument("--undo", action="store_true", help="удалить посты, добавленные этой командой")
+
+    def handle(self, *args, dry_run=False, undo=False, **options):
+        posts = json.loads((SEED / "posts.json").read_text(encoding="utf-8"))
+        if undo:
+            return self.undo(posts, dry_run)
+        have = set(Article.objects.filter(slug__in=[p["slug"] for p in posts]).values_list("slug", flat=True))
+        added = photos = 0
+        for p in posts:
+            if p["slug"] in have:
+                self.stdout.write(f"  = {p['date']} {p['title_uz']} (уже есть)")
+                continue
+            self.stdout.write(f"  + {p['date']} {p['title_uz']} ({len(p['photos'])} фото)")
+            added += 1
+            photos += len(p["photos"])
+            if not dry_run:
+                self.create(p)
+        self.stdout.write(self.style.SUCCESS(f"{'Будет добавлено' if dry_run else 'Добавлено'}: {added} постов, {photos} фото"))
+
+    @transaction.atomic
+    def create(self, p):
+        texts = {f"{f}_{lang}": p[f"{f}_{lang}"] for f in ("title", "content") for lang in LANGS}
+        a = Article(slug=p["slug"], read_time_minutes=1, **texts)
+        cover, *rest = p["photos"]
+        with open(SEED / "photos" / cover, "rb") as f:
+            a.cover_image.save(cover, File(f), save=False)
+        if p.get("video"):
+            with open(SEED / "videos" / p["video"], "rb") as f:
+                a.video.save(p["video"], File(f), save=False)
+        a.save()
+        a.tags.add(self.tag(p["tag"]))
+        for n, name in enumerate(rest, 1):
+            with open(SEED / "photos" / name, "rb") as f:
+                ArticleImage(article=a, order=n).image.save(name, File(f), save=True)
+        for img in [a.cover_image, *(g.image for g in a.gallery_images.all())]:
+            thumb_url(img)      # уменьшенные копии сразу, чтобы первый посетитель не ждал
+        # created_at = auto_now_add, поэтому дату мероприятия ставим отдельным запросом
+        day = datetime.combine(datetime.strptime(p["date"], "%Y-%m-%d"), time(12))
+        Article.objects.filter(pk=a.pk).update(created_at=timezone.make_aware(day))
+
+    def tag(self, slug):
+        tag = Tag.objects.filter(slug=slug).first()
+        if not tag:
+            tag = Tag.objects.create(slug=slug, **{f"name_{lang}": n for lang, n in zip(LANGS, TAGS[slug])})
+        return tag
+
+    def undo(self, posts, dry_run):
+        n = 0
+        for a in Article.objects.filter(slug__in=[p["slug"] for p in posts]):
+            self.stdout.write(f"  - {a.slug}")
+            n += 1
+            if dry_run:
+                continue
+            files = [a.cover_image, a.video, *(g.image for g in a.gallery_images.all())]
+            a.delete()
+            for f in files:
+                if f:
+                    f.storage.delete(f.name)
+        self.stdout.write(self.style.SUCCESS(f"{'Будет удалено' if dry_run else 'Удалено'}: {n}"))

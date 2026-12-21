@@ -137,7 +137,11 @@ class TeamMemberYashilQullar(models.Model):
     linkedin = models.URLField(blank=True, null=True, verbose_name="LinkedIn")
     bio = models.TextField(blank=True, null=True, verbose_name="Bio")  # ← было skills
     focus = models.CharField(max_length=20, choices=FOCUS_CHOICES, default='organization')
- 
+
+    class Meta:
+        verbose_name = tr('team_member')
+        verbose_name_plural = tr('team_members')
+
     def __str__(self):
         return self.fullname
 
@@ -266,39 +270,48 @@ class Tag(models.Model):
     name = models.CharField(max_length=50)
     slug = models.SlugField(unique=True)
 
+    class Meta:
+        verbose_name = tr('tag')
+        verbose_name_plural = tr('tags')
+
     def __str__(self):
         return self.name
     
 class Article(models.Model):
-    title = models.CharField(max_length=255)
-    slug = models.SlugField(unique=True)
-    cover_image = models.ImageField(upload_to='blog/covers/', blank=True, null=True)
-    content = models.TextField(blank=True, null=True)
-    video = models.FileField(upload_to='blog/videos/', blank=True, null=True, verbose_name="Video fayl (yuklash)")
-    video_url = models.URLField(blank=True, null=True, verbose_name="Video havolasi (YouTube va h.k.)")
+    title = models.CharField(max_length=255, verbose_name=tr('f_title'))
+    slug = models.SlugField(unique=True, verbose_name=tr('f_slug'))
+    cover_image = models.ImageField(upload_to='blog/covers/', blank=True, null=True, verbose_name=tr('f_cover'))
+    content = models.TextField(blank=True, null=True, verbose_name=tr('f_text'))
+    video = models.FileField(upload_to='blog/videos/', blank=True, null=True, verbose_name=tr('f_video'))
+    video_url = models.URLField(blank=True, null=True, verbose_name=tr('f_video_url'))
     
     # Данные автора как на скрине (например: "Aziz Karimov", "Founder")
     author = models.ForeignKey(
         'TGUser', on_delete=models.SET_NULL,
         null=True, blank=True, related_name='articles',
         limit_choices_to={'is_admin': True},
-        verbose_name="Muallif (faqat admin foydalanuvchilar)"
+        verbose_name=tr('f_author')
     )
-    tags = models.ManyToManyField(Tag, related_name='articles')
+    tags = models.ManyToManyField(Tag, related_name='articles', verbose_name=tr('tags'))
     
-    read_time_minutes = models.PositiveIntegerField(default=3)
+    read_time_minutes = models.PositiveIntegerField(default=3, verbose_name=tr('f_read_time'))
     likes_count = models.PositiveIntegerField(default=0)
     
-    is_featured = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
+    is_featured = models.BooleanField(default=False, verbose_name=tr('f_featured'))
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=tr('f_date'))
+
+    class Meta:
+        verbose_name = tr('article')
+        verbose_name_plural = tr('articles')
 
     def __str__(self):
         return self.title
-    
+
+
 class ArticleImage(models.Model):
     article = models.ForeignKey(Article, on_delete=models.CASCADE, related_name='gallery_images')
-    image = models.ImageField(upload_to='blog/gallery/')
-    order = models.PositiveIntegerField(default=0, verbose_name="Tartib raqami")
+    image = models.ImageField(upload_to='blog/gallery/', verbose_name=tr('f_photo'))
+    order = models.PositiveIntegerField(default=0, verbose_name=tr('f_order'))
 
     class Meta:
         ordering = ['order']

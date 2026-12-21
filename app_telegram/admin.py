@@ -23,10 +23,11 @@ from tgbot.i18n import t as bot_t, role_label
 from tgbot.services.lang import lang_of_sync, langs_of_sync
 from .i18n import tr, trn
 from .telegram import send_in_background
+from .thumbs import thumb_rel_url
 from .models import (
     TGUser, TeamMemberYashilQullar, ProjectParticipation, ProjectNotification,
     EcoProject, EcoProjectImage, Partner,
-    Article, Tag, Comment, LoginToken, EventFeedback, ArticleImage,
+    Article, Tag, LoginToken, EventFeedback, ArticleImage,
 )
 
 logger = logging.getLogger(__name__)
@@ -87,7 +88,7 @@ class ParticipationResource(resources.ModelResource):
         return "—"
 
 
-STATUS_COLORS = {'pending': '#d97706', 'approved': '#0284c7', 'attended': '#16a34a', 'rejected': '#dc2626'}
+STATUS_COLORS = {'pending': '#b7791f', 'approved': '#2e6b8a', 'attended': '#1f6b46', 'rejected': '#b4532a'}
 
 
 class MoveActionForm(ActionForm):
@@ -423,7 +424,7 @@ class ProjectParticipationAdmin(ExportMixin, admin.ModelAdmin):
 
     @admin.display(description=tr('f_status'), ordering='status')
     def colored_status(self, obj):
-        return _badge(obj.get_status_display(), STATUS_COLORS.get(obj.status, '#64748b'))
+        return _badge(obj.get_status_display(), STATUS_COLORS.get(obj.status, '#6e6a63'))
 
     @admin.display(description=tr('project'), ordering='project__title')
     def get_project_title(self, obj):
@@ -506,9 +507,9 @@ class ProjectParticipationAdmin(ExportMixin, admin.ModelAdmin):
 # ─────────────────────────── пользователи ───────────────────────────
 
 ROLE_COLORS = {
-    'volunteer': '#64748b', 'coordinator': '#0891b2', 'main_coordinator': '#2563eb',
-    'head_coordinator': '#7c3aed', 'mobilograph': '#ea580c', 'organizer': '#0d9488',
-    'it': '#db2777', 'Founder': '#ca8a04',
+    'volunteer': '#6e6a63', 'coordinator': '#2e6b8a', 'main_coordinator': '#34558b',
+    'head_coordinator': '#6b4a86', 'mobilograph': '#b4532a', 'organizer': '#2f7d6b',
+    'it': '#9b3b5c', 'Founder': '#a87412',
 }
 
 
@@ -523,14 +524,14 @@ class TGUserAdmin(admin.ModelAdmin):
 
     @admin.display(description=tr('f_role'), ordering='role')
     def colored_role(self, obj):
-        color = ROLE_COLORS.get(obj.role, '#64748b')
-        return format_html('<span class="yq-badge yq-badge--solid" style="--c:{}">{}</span>', color, obj.get_role_display())
+        color = ROLE_COLORS.get(obj.role, '#6e6a63')
+        return format_html('<span class="yq-badge" style="--c:{}">{}</span>', color, obj.get_role_display())
 
     @admin.display(description=tr('f_region'), ordering='region')
     def region_badge(self, obj):
         if not obj.region:
             return format_html('<span style="color:var(--body-quiet-color)">—</span>')
-        return _badge(obj.get_region_display(), '#16a34a')
+        return _badge(obj.get_region_display(), '#1f6b46')
 
     # Уведомление юзеру, когда админ меняет ему роль из карточки
     # (на его языке). На демоцию в волонтёры — не шлём.
@@ -567,6 +568,7 @@ class EcoProjectAdmin(admin.ModelAdmin):
     inlines = [EcoProjectImageInline]
     actions = ['remind_local_users', 'send_certificates_now', 'download_certificates_zip']
     ordering = ('-date',)
+    exclude = ('likes_count',)     # лайков больше нет, колонка осталась в базе
 
     def get_queryset(self, request):
         # счётчики одним запросом, а не count() на каждую строку
@@ -581,9 +583,9 @@ class EcoProjectAdmin(admin.ModelAdmin):
 
     @admin.display(description=tr('col_attended'), ordering='_attended')
     def attended(self, obj):
-        return _badge(obj._attended, '#16a34a') if obj._attended else "0"
+        return _badge(obj._attended, '#1f6b46') if obj._attended else "0"
 
-    @admin.display(description="👥", boolean=True)
+    @admin.display(description=tr('col_group'), boolean=True)
     def has_group(self, obj):
         # без ссылки на группу волонтёры не узнают, где ждать сертификат
         return bool(obj.chat_link)
@@ -696,35 +698,56 @@ class EventFeedbackAdmin(admin.ModelAdmin):
 
     @admin.display(description=tr('f_rating'), ordering='rating')
     def stars(self, obj):
-        return "⭐" * obj.rating
+        return f"{obj.rating} / 5"
+
+
+def _thumb(image, w=72, h=54):
+    """Маленькая картинка в списке: берём уменьшенную копию, а не оригинал."""
+    if not image:
+        return "—"
+    return format_html('<img src="{}" width="{}" height="{}" loading="lazy" class="yq-thumb" alt="">',
+                       thumb_rel_url(image.name, 400), w, h)
 
 
 class ArticleImageInline(admin.TabularInline):
     model = ArticleImage
     extra = 1
+    fields = ('preview', 'image', 'order')
+    readonly_fields = ('preview',)
+
+    @admin.display(description=tr('f_preview'))
+    def preview(self, obj):
+        return _thumb(obj.image, 120, 90)
 
 
 @admin.register(Article)
-class ArticleAdmin(admin.ModelAdmin):
-    list_display = ['title', 'author', 'created_at', 'is_featured']
+class ArticleAdmin(TranslationAdmin):
+    list_display = ['cover', 'title', 'photos', 'created_at', 'is_featured']
+    list_display_links = ['cover', 'title']
+    list_filter = ['tags']
+    search_fields = ['title', 'slug']
+    date_hierarchy = 'created_at'
+    ordering = ['-created_at']
     prepopulated_fields = {'slug': ('title',)}
     inlines = [ArticleImageInline]
     autocomplete_fields = ['author']
-    list_select_related = ('author',)
+    exclude = ['likes_count']      # лайков в блоге больше нет, колонка осталась в базе
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(_photos=Count('gallery_images'))
+
+    @admin.display(description="")
+    def cover(self, obj):
+        return _thumb(obj.cover_image)
+
+    @admin.display(description=tr('col_photos'), ordering='_photos')
+    def photos(self, obj):
+        return obj._photos + bool(obj.cover_image)
 
 
 @admin.register(Tag)
 class TagAdmin(TranslationAdmin):
     list_display = ('name', 'slug')
-
-
-@admin.register(Comment)
-class CommentAdmin(admin.ModelAdmin):
-    list_display = ('user', 'article', 'text', 'created_at')
-    list_select_related = ('user', 'article')
-    # без raw_id форма рендерила <select> со ВСЕМИ юзерами и комментариями
-    raw_id_fields = ('user', 'article', 'parent')
-    show_full_result_count = False
 
 
 @admin.register(Partner)
@@ -805,6 +828,29 @@ def _index_with_dashboard(request, extra_context=None):
     return _original_index(request, extra_context)
 
 
+# Меню: вместо одного длинного списка моделей — четыре понятных раздела (боковая панель и главная).
+MENU = (
+    ("grp_events", ("EcoProject", "ProjectParticipation", "EventFeedback")),
+    ("grp_people", ("TGUser", "TeamMemberYashilQullar")),
+    ("grp_site", ("Article", "Tag", "Partner")),
+)
+_original_app_list = admin.site.get_app_list
+
+
+def _grouped_app_list(request, app_label=None):
+    apps = _original_app_list(request, app_label)
+    if app_label:
+        return apps
+    left = {m["object_name"]: (app, m) for app in apps for m in app["models"]}
+    groups = []
+    for key, names in MENU + (("grp_service", None),):
+        found = [left.pop(n) for n in (names or list(left)) if n in left]
+        if found:
+            groups.append({**found[0][0], "name": trn(key), "app_label": f"yq-{key[4:]}", "models": [m for _, m in found]})
+    return groups
+
+
+admin.site.get_app_list = _grouped_app_list
 admin.site.index = _index_with_dashboard
 admin.site.site_header = "Yashil Qo'llar"
 admin.site.site_title = "Yashil Qo'llar"
