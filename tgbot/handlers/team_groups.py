@@ -177,7 +177,22 @@ async def status(message: types.Message):
     kb = InlineKeyboardMarkup(row_width=1).add(Btn(t("team_refresh", lang), callback_data="tgs"))
     if wait:
         kb.add(Btn(t("team_review", lang, n=wait), callback_data="tgr"))
+    for chat_id, g in gs.items():           # ошиблись разделом — нажать и выбрать заново
+        kb.add(Btn(f"✏️ {g['title'][:40]}", callback_data=f"tgc:{chat_id}"))
     await message.answer("\n\n".join(lines) + "\n\n" + t("team_tip", lang), reply_markup=kb)
+
+
+async def change(call: types.CallbackQuery):
+    """✏️ из /jamoa: снова спросить, какая это команда."""
+    from app_telegram import team_groups as TG
+    lang, chat_id = await lang_of(call.from_user.id) or "uz", int(call.data.split(":")[1])
+    if not await _founder(call.from_user.id):
+        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        return
+    g = (await sync_to_async(TG.groups)()).get(chat_id)
+    await call.answer()
+    if g:
+        await _say(call.bot, call.from_user.id, t("team_ask", lang, title=escape(g["title"])), _section_kb(chat_id, lang))
 
 
 async def refresh(call: types.CallbackQuery):
@@ -269,5 +284,6 @@ def register_team_groups(dp: Dispatcher):
     dp.register_message_handler(status, commands=["jamoa", "team"], chat_type=types.ChatType.PRIVATE, state="*")
     dp.register_callback_query_handler(pick_section, lambda c: c.data.startswith("tgl:"), state="*")
     dp.register_callback_query_handler(refresh, text="tgs", state="*")
+    dp.register_callback_query_handler(change, lambda c: c.data.startswith("tgc:"), state="*")
     dp.register_callback_query_handler(review, text="tgr", state="*")
     dp.register_callback_query_handler(decide, lambda c: c.data.startswith("tgf:"), state="*")

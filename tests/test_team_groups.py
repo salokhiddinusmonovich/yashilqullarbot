@@ -127,6 +127,13 @@ cb(1, "tgf:s:10"); check("Aziza Karimova" in site(), "вернул")
 say(1, "/jamoa"); check("<b>Koordinatorlar</b>: 2" in OUT[0][1] and "tgs" in cbs(OUT[0][2]), "/jamoa — сколько людей и кнопка обновления")
 say(2, "/jamoa"); check("asoschi" in OUT[0][1], "/jamoa — только основателю")
 
+# ── ошиблись разделом ──
+say(1, "/jamoa"); check(f"tgc:{GID}" in cbs(OUT[0][2]), "/jamoa — у каждой группы кнопка ✏️")
+cb(2, f"tgc:{GID}"); check(not OUT, "чужой раздел не меняет")
+cb(1, f"tgc:{GID}"); check(f"tgl:brand_face:{GID}" in cbs(OUT[0][2]), "✏️ → снова вопрос «какая команда»")
+cb(1, f"tgl:brand_face:{GID}"); check(TG.groups()[GID]["section"] == "brand_face" and "Aziza Karimova" in site("brand_face") and not site(), "выбрал другой раздел — люди переехали")
+cb(1, f"tgl:coordinator:{GID}"); check("Aziza Karimova" in site(), "вернул обратно")
+
 # ── миграция и отключение ──
 go(message={"message_id": 1, "date": 0, "chat": chat, "from": {"id": 1, "is_bot": False, "first_name": "x"}, "migrate_to_chat_id": -2002})
 check(set(TG.groups()) == {-2002} and "Aziza Karimova" in site(), "группа стала супергруппой — ничего не потерялось")
