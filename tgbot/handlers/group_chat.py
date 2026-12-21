@@ -3,9 +3,10 @@
 
 Когда отвечает:
   • бота упомянули (@yashilqollarbot …) или ответили на его сообщение — всегда;
-  • вопрос со знаком «?» (от 3 слов) — если GROUP_AI_MODE=questions (по умолчанию);
-  • похоже на вопрос и без «?» (qachon/qayerda/…mi, когда/где/как/есть ли, when/how…) — ИИ сам решает:
-    вопрос к нам → отвечает, болтовня людей между собой → «SKIP», бот молчит.
+  • вопрос (со знаком «?» или qachon/qayerda/…mi, когда/где/как/есть ли, when/how…), если GROUP_AI_MODE=questions
+    (по умолчанию) — ИИ сам решает: настоящий вопрос к проекту → отвечает, болтовня/приветствие/спасибо → «SKIP», молчит;
+  • ответ другому человеку (reply не боту и не на пост канала) — никогда, если бота не позвали по имени.
+Тон: вежливо, по делу, без сленга, обращений по имени, стикеров и реакций (tgbot/services/ai.py: _GROUP_SYSTEM).
     Чтобы бот ВИДЕЛ обычные сообщения группы: @BotFather → /setprivacy → Disable (или сделать бота админом).
 Только в разрешённых группах (GROUP_AI_CHATS: username или id через запятую) — в чужой группе молчит.
 Анти-спам: одному человеку — не чаще раза в USER_COOLDOWN c, на группу — не больше CHAT_HOURLY ответов в час.
@@ -29,12 +30,8 @@ MODE = os.environ.get("GROUP_AI_MODE", "questions").strip().lower()      # quest
 USER_COOLDOWN = int(os.environ.get("GROUP_AI_USER_COOLDOWN", "20"))
 CHAT_HOURLY = int(os.environ.get("GROUP_AI_CHAT_HOURLY", "60"))
 SERVICE_TG = 777000
-# 😎 стикеры: паки через запятую (t.me/addstickers/<ИМЯ> → ИМЯ). ИИ пишет «STICKER:😂» — шлём стикер с этим эмодзи.
-STICKER_SETS = [x.strip().split("/")[-1] for x in os.environ.get("GROUP_STICKER_SETS", "MemesMusa").split(",") if x.strip()]
-STICKER_GAP = int(os.environ.get("GROUP_STICKER_GAP", "45"))             # не чаще одного стикера на группу за N c
-REACTIONS = {"👍", "🔥", "😁", "🤣", "💯", "👏", "🤝", "😎", "🫡", "❤", "🎉", "🤔", "👀", "🙏"}
-_TAG = re.compile(r"^\s*(REACT|STICKER)\s*:\s*(\S+)\s*$", re.I | re.M)
-_stickers = {}                                                         # «Telegram»: автопересылка постов канала
+# ИИ иногда сам дописывает «REACT:🔥» / «[STICKER: 😂]» — вырезаем: в группе отвечаем только текстом, без стикеров и реакций
+_TAG = re.compile(r"[\[(]?\s*\b(REACT|STICKER)\s*[:=]\s*([^\s\])]+)\s*[\])]?", re.I)
 
 _me = {}
 
@@ -103,43 +100,9 @@ def split_tags(answer: str) -> tuple[str, str, str]:
             react = emo
         else:
             sticker = emo
-    return _TAG.sub("", answer).strip(), react, sticker
-
-
-async def _sticker_for(bot, emoji: str) -> str | None:
-    import random
-    if "all" not in _stickers:
-        files = []
-        for name in STICKER_SETS:
-            try:
-                st = await bot.get_sticker_set(name)
-                files += [(x.emoji or "", x.file_id) for x in st.stickers]
-            except Exception as e:
-                log.warning("sticker set %s: %s", name, e)
-        _stickers["all"] = files
-    files = _stickers["all"]
-    if not files:
-        return None
-    same = [f for e, f in files if emoji and emoji.strip("\ufe0f") in e]
-    return random.choice(same or [f for _, f in files])
-
-
-async def _fun(message: types.Message, react: str, sticker: str):
-    if react and react.strip("\ufe0f") in {r.strip("\ufe0f") for r in REACTIONS}:
-        try:      # setMessageReaction — в aiogram 2 нет метода, зовём Bot API напрямую
-            import json
-            await message.bot.request("setMessageReaction", {"chat_id": message.chat.id, "message_id": message.message_id,
-                                                             "reaction": json.dumps([{"type": "emoji", "emoji": react}], ensure_ascii=False)})
-        except Exception as e:
-            log.warning("reaction: %s", e)
-    if sticker and STICKER_SETS:
-        try:
-            if await _aclient().set(f"gai:st:{message.chat.id}", 1, ex=STICKER_GAP, nx=True):
-                fid = await _sticker_for(message.bot, sticker)
-                if fid:
-                    await message.bot.send_sticker(message.chat.id, fid)
-        except Exception as e:
-            log.warning("sticker: %s", e)
+    text = _TAG.sub("", answer)
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip(), react, sticker
 
 
 async def group_message(message: types.Message):
@@ -155,10 +118,14 @@ async def group_message(message: types.Message):
     mentioned = tag in text.lower()
     reply_to_bot = bool(message.reply_to_message and message.reply_to_message.from_user
                         and message.reply_to_message.from_user.id == me.id)
-    explicit = mentioned or reply_to_bot or (MODE == "questions" and _is_question(text))
+    explicit = mentioned or reply_to_bot
     under_post = bool(message.reply_to_message and (message.reply_to_message.sender_chat
                                                      or getattr(message.reply_to_message, "is_automatic_forward", False)))
-    maybe = not explicit and MODE == "questions" and (_maybe_question(text) or (under_post and len(_W.findall(text)) >= 3))
+    # ответ другому человеку — разговор между людьми, не нам (если бота не позвали по имени)
+    to_person = bool(message.reply_to_message and not reply_to_bot and not under_post)
+    # без обращения к боту отвечаем только на настоящие вопросы, и то последнее слово за ИИ (SKIP — молчим)
+    maybe = (not explicit and not to_person and MODE == "questions"
+             and (_is_question(text) or _maybe_question(text) or (under_post and len(_W.findall(text)) >= 3)))
     if not (explicit or maybe):
         return
     question = re.sub(re.escape(tag), "", text, flags=re.I).strip(" ,:—-") or text
@@ -174,22 +141,21 @@ async def group_message(message: types.Message):
             await message.bot.send_chat_action(message.chat.id, "typing")
             answer = await ai.group_answer(question, message.from_user.first_name or "", context, allow_skip=maybe)
             if answer:                    # пусто = ИИ решил, что это болтовня, а не вопрос к нам
-                text_out, react, sticker = split_tags(answer)
+                text_out = split_tags(answer)[0]
                 if text_out:
                     await message.reply(text_out, disable_web_page_preview=True)
-                await _fun(message, react, sticker)
             return
         except ai.Unavailable as e:
             log.warning("group ai unavailable: %s | %s", e, ai.LAST_ERROR)
         except Exception:
             log.exception("group ai")
-    # ИИ недоступен: на прямое обращение — готовый ответ из справочника или честное «позже»; на просто «?» — молчим
-    if explicit and (mentioned or reply_to_bot):
+    # ИИ недоступен: на прямое обращение — готовый ответ из справочника или честное «позже»; на остальное — молчим
+    if explicit:
         entry = faq.match(question)
         if entry:
             await message.reply(faq.answer(entry, "uz"))
         else:
-            await message.reply("😅 Hozir AI biroz dam olyapti — savolni @yashilqollarbot'ga yozing yoki birozdan keyin qayta so'rang.")
+            await message.reply("Hozir javob bera olmayman. Savolingizni @yashilqollarbot'ga yozing, albatta yordam beramiz.")
 
 
 def register_group_chat(dp: Dispatcher):

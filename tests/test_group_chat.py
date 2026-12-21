@@ -1,5 +1,5 @@
 """💬 Ассистент в группе: когда отвечает, когда молчит, анти-спам; меню личного чата в группе не срабатывает."""
-import os, sys, asyncio
+import os, sys, asyncio, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
 import django; django.setup()
@@ -29,7 +29,7 @@ SKIPNEXT = [False]
 async def fake_answer(q, asker="", context="", allow_skip=False):
     ASKED.append((q, asker, context, allow_skip))
     if allow_skip and SKIPNEXT[0]: return ""
-    return "Короче, бро — чётко 💪"
+    return "Keyingi tadbir sanasi kanalda e'lon qilinadi."
 ai.group_answer = fake_answer
 
 import bot as BOT
@@ -50,7 +50,7 @@ async def main():
     r = await run(upd("@yashilqollarbot qachon keyingi tadbir"))
     check(r and r[0][2] and ASKED[0][0] == "qachon keyingi tadbir", "упоминание → ответ реплаем; @ник из вопроса убран")
     r = await run(upd("Sertifikat qayerdan olsam bo'ladi?"))
-    check(r and ASKED, "вопрос со «?» в группе → ответ")
+    check(r and ASKED and ASKED[0][3] is True, "вопрос со «?» без обращения → ответ, но ИИ может решить SKIP")
     r = await run(upd("salom hammaga"))
     check(not r and not ASKED, "обычная болтовня без вопроса — молчит")
     r = await run(upd("nima?"))
@@ -74,9 +74,15 @@ async def main():
     r = await run(upd("как дела у тебя братан"))
     check(ASKED and not r, "похоже на вопрос, но болтовня → ИИ сказал SKIP → бот молчит")
     SKIPNEXT[0] = False
-    r = await run(upd("Sertifikat qayerdan olsam bo'ladi?"))
-    check(r and ASKED[0][3] is False, "явный вопрос со «?» — отвечает всегда (без SKIP)")
-    bot_msg = {"message_id": 5, "date": 0, "text": "Короче, бро — чётко 💪", "chat": {"id": -1001, "type": "supergroup"},
+    r = await run(upd("@yashilqollarbot sertifikat qayerdan olaman"))
+    check(r and ASKED[0][3] is False, "бота позвали по имени — отвечает всегда (без SKIP)")
+    friend = {"message_id": 6, "date": 0, "text": "ertaga boramizmi", "chat": {"id": -1001, "type": "supergroup"},
+              "from": {"id": 4242, "is_bot": False, "first_name": "Soliha"}}
+    r = await run(upd("ha, qachon boramiz?", reply_to=friend))
+    check(not r and not ASKED, "ответ другому человеку («ha, qachon boramiz?») — бот не влезает")
+    r = await run(upd("@yashilqollarbot sertifikat qachon beriladi", reply_to=friend))
+    check(r and ASKED, "…но если в ответе человеку позвали бота по имени — отвечает")
+    bot_msg = {"message_id": 5, "date": 0, "text": "Keyingi tadbir sanasi kanalda e'lon qilinadi.", "chat": {"id": -1001, "type": "supergroup"},
                "from": {"id": 999, "is_bot": True, "first_name": "YQ", "username": "yashilqollarbot"}}
     r = await run(upd("a nechida boshlanadi", reply_to=bot_msg))
     check(r and ASKED and "bot (you)" in ASKED[0][2], "ответ на сообщение бота → диалог, бот видит своё прошлое сообщение")
@@ -98,30 +104,22 @@ async def main():
     async def down(*a, **k): raise ai.Unavailable("rate limit")
     ai.group_answer = down
     r = await run(upd("@yashilqollarbot bu loyiha nima o'zi"))
-    check(r and ("dam olyapti" in r[0][1] or len(r[0][1]) > 20), "ИИ на лимите, а бота позвали — отвечает (справочник или «позже»)")
+    check(r and ("@yashilqollarbot" in r[0][1] or len(r[0][1]) > 20) and "😅" not in r[0][1], "ИИ на лимите, а бота позвали — вежливо отвечает (справочник или «позже»)")
     r = await run(upd("Ertaga havo qanday bo'ladi?"))
     check(not r, "ИИ на лимите и просто вопрос — молчит, не спамит")
 
 STICK, REACT = [], []
-async def get_sticker_set(name):
-    return types.StickerSet(name=name, title="t", is_animated=False, stickers=[
-        {"file_id": "S_LOL", "file_unique_id": "u1", "width": 1, "height": 1, "is_animated": False, "emoji": "😂"},
-        {"file_id": "S_COOL", "file_unique_id": "u2", "width": 1, "height": 1, "is_animated": False, "emoji": "😎"}])
 async def send_sticker(chat_id, sticker, **k): STICK.append(sticker)
 async def request(method, data=None, *a, **k): REACT.append((method, data)); return True
-bot.get_sticker_set = get_sticker_set; bot.send_sticker = send_sticker; bot.request = request
-
+bot.send_sticker = send_sticker; bot.request = request
 async def fun():
-    async def tagged(q, asker="", context="", allow_skip=False): return "Ха, чётко бро 😎\nREACT:🔥\nSTICKER:😂"
+    # ИИ по старой привычке дописал пометки — в чат уходит только чистый текст, без стикеров и реакций
+    async def tagged(q, asker="", context="", allow_skip=False): return "Ro'yxatdan o'tish @yashilqollarbot orqali.\nREACT:🔥\nSTICKER:😂"
     ai.group_answer = tagged
-    r = await run(upd("@yashilqollarbot qalesan bro", user={"id": 8001, "is_bot": False, "first_name": "Ali"}))
-    check(r and "REACT" not in r[0][1] and "STICKER" not in r[0][1], "теги REACT/STICKER из текста вырезаны")
-    check(STICK == ["S_LOL"], "стикер с нужным эмодзи из пака MemesMusa")
-    check(REACT and REACT[0][0] == "setMessageReaction" and "🔥" in REACT[0][1]["reaction"], "реакция 🔥 на сообщение")
-    STICK.clear()
-    await run(upd("@yashilqollarbot yana bitta", user={"id": 8002, "is_bot": False, "first_name": "Ali"}))
-    check(not STICK, f"второй стикер подряд — нет (не чаще раза в {G.STICKER_GAP} c)")
-    check(G.split_tags("Salom\nREACT:🤡") == ("Salom", "🤡", ""), "split_tags")
+    r = await run(upd("@yashilqollarbot qanday ro'yxatdan o'taman", user={"id": 8001, "is_bot": False, "first_name": "Ali"}))
+    check(r and r[0][1] == "Ro'yxatdan o'tish @yashilqollarbot orqali.", "пометки REACT/STICKER вырезаны из текста")
+    check(not STICK and not REACT, "ни стикера, ни реакции")
+    check(G.split_tags("Ha.\n[STICKER: 😂]\n[REACT: 🔥]")[0] == "Ha.", "пометки в [скобках] тоже вырезаны")
 
 async def resilient():
     # Gemini зависает (asyncio.TimeoutError в Python 3.10) / модель отключили (404) → не падаем, отвечает Groq
@@ -146,11 +144,11 @@ asyncio.get_event_loop().run_until_complete(main())
 asyncio.get_event_loop().run_until_complete(fun())
 asyncio.get_event_loop().run_until_complete(resilient())
 
-# стиль: в инструкции есть «дерзко, но без грубости»
-check("yashilqollar@gmail.com" in ai._GROUP_SYSTEM and "about every second answer" in ai._GROUP_SYSTEM,
-      "инструкция: сотрудничество → почта/админы; стикер примерно в каждом втором лёгком ответе")
-check("SKIP" in ai._SKIP_RULE and "UPCOMING EVENTS" in ai._GROUP_SYSTEM and "Never make up a date" in ai._GROUP_SYSTEM,
-      "инструкция: реальные ближайшие мероприятия, без выдуманных дат, «SKIP» для болтовни")
-check("Never insult" in ai._GROUP_SYSTEM and "SAME language" in ai._GROUP_SYSTEM and "ONLY the HANDBOOK" in ai._GROUP_SYSTEM,
-      "инструкция стиля: дерзко, но без оскорблений; язык вопроса; факты о проекте только из справочника")
+# стиль: вежливо и по делу, без сленга и стикеров
+check("yashilqollar@gmail.com" in ai._GROUP_SYSTEM and "NO STICKERS" in ai._GROUP_SYSTEM and "бро" in ai._GROUP_SYSTEM.split("no slang")[1][:80],
+      "инструкция: сотрудничество → почта/админы; без стикеров, реакций и сленга")
+check("SKIP" in ai._SKIP_RULE and "greeting" in ai._SKIP_RULE and "UPCOMING EVENTS" in ai._GROUP_SYSTEM and "Never make up a date" in ai._GROUP_SYSTEM,
+      "инструкция: реальные мероприятия, без выдуманных дат, приветствия и болтовня → «SKIP»")
+check("Never insult" in ai._GROUP_SYSTEM and "SAME language" in ai._GROUP_SYSTEM and "ONLY the HANDBOOK" in ai._GROUP_SYSTEM and "professional" in ai._GROUP_SYSTEM,
+      "инструкция: профессионально, язык вопроса, факты о проекте только из справочника")
 print(f"OK: {ok} проверок")
