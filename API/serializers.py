@@ -117,13 +117,20 @@ class ArticleDetailSerializer(serializers.ModelSerializer):
     author_role = serializers.SerializerMethodField()
     author_photo = serializers.SerializerMethodField()
     author_id = serializers.IntegerField(source='author.id', read_only=True, allow_null=True)
+    music = serializers.SerializerMethodField()
 
     class Meta:
         model = Article
         fields = ['id', 'title', 'slug', 'cover_image', 'cover_thumb', 'content', 'tags',
           'read_time_minutes', 'created_at',
           'video', 'video_url', 'gallery_images',
-          'author_name', 'author_role', 'author_photo', 'author_id']
+          'author_name', 'author_role', 'author_photo', 'author_id', 'music']
+
+    def get_music(self, obj):
+        from app_telegram import blog_music
+        u = blog_music.url(obj)
+        request = self.context.get('request')
+        return request.build_absolute_uri(u) if (u and request) else u
 
     def get_cover_thumb(self, obj):
         return _thumb(self, obj.cover_image)

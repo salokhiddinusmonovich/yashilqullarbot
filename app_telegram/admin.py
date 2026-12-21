@@ -720,8 +720,29 @@ class ArticleImageInline(admin.TabularInline):
         return _thumb(obj.image, 120, 90)
 
 
+class ArticleForm(forms.ModelForm):
+    """Обычная форма поста + поле музыки (файл хранится отдельно, без новой колонки в базе)."""
+    music = forms.FileField(required=False, label="🎵 Musiqa / Музыка",
+                            help_text="mp3 / m4a. Post ochilganda fonda o'ynaydi. · Играет фоном, когда открывают пост.")
+    music_clear = forms.BooleanField(required=False, label="Musiqani o'chirish / Убрать музыку")
+
+    class Meta:
+        model = Article
+        fields = '__all__'
+
+    def clean_music(self):
+        f = self.cleaned_data.get("music")
+        from . import blog_music
+        if f and not f.name.lower().endswith(blog_music.EXT):
+            raise forms.ValidationError("mp3, m4a, aac, ogg, wav")
+        if f and f.size > 15 * 1024 * 1024:
+            raise forms.ValidationError("≤ 15 MB")
+        return f
+
+
 @admin.register(Article)
 class ArticleAdmin(TranslationAdmin):
+    form = ArticleForm
     list_display = ['cover', 'title', 'photos', 'created_at', 'is_featured']
     list_display_links = ['cover', 'title']
     list_filter = ['tags']
@@ -735,6 +756,29 @@ class ArticleAdmin(TranslationAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(_photos=Count('gallery_images'))
+
+    def get_fieldsets(self, request, obj=None):
+        fs = super().get_fieldsets(request, obj)
+        main = [f for f in fs[0][1]["fields"] if f not in ("music", "music_clear")]
+        return [(fs[0][0], {**fs[0][1], "fields": main}), *fs[1:],
+                ("🎵 Musiqa / Музыка", {"fields": ("current_music", "music", "music_clear")})]
+
+    def get_readonly_fields(self, request, obj=None):
+        return (*super().get_readonly_fields(request, obj), "current_music")
+
+    @admin.display(description="Hozir / Сейчас")
+    def current_music(self, obj):
+        from . import blog_music
+        u = obj and blog_music.url(obj)
+        return format_html('<audio controls preload="none" src="{}"></audio>', u) if u else "—"
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        from . import blog_music
+        if form.cleaned_data.get("music_clear"):
+            blog_music.remove(obj)
+        if form.cleaned_data.get("music"):
+            blog_music.save(obj, form.cleaned_data["music"])
 
     @admin.display(description="")
     def cover(self, obj):

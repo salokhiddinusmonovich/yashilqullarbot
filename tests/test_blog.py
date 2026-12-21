@@ -51,6 +51,15 @@ check(c.get("/admin/app_telegram/comment/").status_code == 404, "страниц�
 lst = c.get("/admin/app_telegram/article/"); frm = c.get(f"/admin/app_telegram/article/{a.id}/change/").content.decode()
 check(lst.status_code == 200 and "thumbs/400/blog/covers" in lst.content.decode() and "likes_count" not in frm and 'name="title_ru"' in frm, "блог в админке: обложки, языки, без лайков")
 check("likes_count" not in c.get(f"/admin/app_telegram/ecoproject/{ev.id}/change/").content.decode(), "у мероприятия тоже нет лайков")
+# 🎵 музыка поста из админки
+from django.core.files.uploadedfile import SimpleUploadedFile
+check(c.get(f"/blog/{a.slug}/").json()["music"] is None and "music_clear" in frm, "без музыки: в API null, в админке поле есть")
+from app_telegram import blog_music
+blog_music.save(a, SimpleUploadedFile("song.m4a", b"\x00" * 100, "audio/mp4"))
+mu = c.get(f"/blog/{a.slug}/").json()["music"]; frm2 = c.get(f"/admin/app_telegram/article/{a.id}/change/").content.decode()
+check(mu and mu.endswith(f"/blog/music/{a.id}.m4a") and "<audio" in frm2, "песня сохранена → API отдаёт ссылку, в админке плеер")
+blog_music.save(a, SimpleUploadedFile("new.mp3", b"\x00" * 10)); check(c.get(f"/blog/{a.slug}/").json()["music"].endswith(f"{a.id}.mp3"), "новая песня заменяет старую")
+blog_music.remove(a); check(c.get(f"/blog/{a.slug}/").json()["music"] is None, "убрали — песни нет")
 # --refresh: пост собран из других фото -> остаются только те, что лежат рядом; тексты и дата целы
 ny = Article.objects.get(slug="yangi-yil-2026-12-20"); want = next(p for p in seed if p["slug"] == ny.slug)["photos"]
 extra = ArticleImage.objects.create(article=ny, order=99); extra.image.save("yangi-yil-2026-12-20-n57.webp", File(open(Path(ny.cover_image.path), "rb"))); gone = Path(extra.image.path)
