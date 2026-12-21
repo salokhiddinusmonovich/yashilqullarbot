@@ -4,7 +4,7 @@
     docker compose exec web python manage.py import_plogging            # добавить
     docker compose exec web python manage.py import_plogging --dry-run  # только показать
     docker compose exec web python manage.py import_plogging --undo     # убрать добавленные этой командой
-    docker compose exec web python manage.py import_plogging --refresh yangi-yil-2026-12-20   # заменить фото поста на те, что лежат рядом
+    docker compose exec web python manage.py import_plogging --refresh yangi-yil-2026-12-20 plogging-2026-08-09   # заменить фото этих постов на те, что лежат рядом
 
 Тексты и фото лежат рядом: app_telegram/blog_seed/. Повторный запуск безопасен: пост с таким slug
 уже есть → не трогаем (правки из админки не затираются). Схему БД не меняет.
@@ -37,7 +37,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--dry-run", action="store_true", help="ничего не менять, только показать")
-        parser.add_argument("--refresh", metavar="SLUG", help="заменить фото этого поста на фото из blog_seed (тексты не трогает)")
+        parser.add_argument("--refresh", nargs="+", metavar="SLUG", help="заменить фото этих постов на фото из blog_seed (тексты не трогает)")
         parser.add_argument("--undo", action="store_true", help="удалить посты, добавленные этой командой")
 
     def handle(self, *args, dry_run=False, undo=False, refresh=None, **options):
@@ -45,7 +45,9 @@ class Command(BaseCommand):
         if undo:
             return self.undo(posts, dry_run)
         if refresh:
-            return self.refresh(posts, refresh, dry_run)
+            for slug in refresh:
+                self.refresh(posts, slug, dry_run)
+            return
         have = set(Article.objects.filter(slug__in=[p["slug"] for p in posts]).values_list("slug", flat=True))
         added = photos = 0
         for p in posts:
