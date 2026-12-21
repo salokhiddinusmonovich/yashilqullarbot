@@ -158,5 +158,5 @@ check(asyncio.run(WS.send_due(PBot(), dec20)) == 0, "повторно не шл�
 check(asyncio.run(WS.send_due(PBot(), timezone.make_aware(datetime(y, 11, 20, 13)))) == 0, "в ноябре — нет")
 ym = Msg(vol[2].tg_id, "/yakun"); ym.bot = PBot()
 asyncio.run(WH.yakun_handler(ym))
-check((ym.bot.photos and "Wrapped" in ym.bot.photos[0][1]) if WR.year_for() else "dekabr" in SENT[-1], "/yakun — картинка (или «в декабре»)")
+check((ym.bot.photos and "2026" in ym.bot.photos[0][1] or "yil" in ym.bot.photos[0][1]) if WR.year_for() else "dekabr" in SENT[-1], "/yakun — картинка (или «в декабре»)")
 print(f"OK: {ok} проверок")

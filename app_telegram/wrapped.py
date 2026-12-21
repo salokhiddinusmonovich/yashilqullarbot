@@ -301,5 +301,30 @@ def to_jpg(img: Image.Image) -> bytes:
     return buf.getvalue()
 
 
+def photos_for(user, year: int, limit: int = 3) -> list:
+    """Фото для карточки: с мероприятий, где человек был в этом году (новые первыми), иначе обложки репортажей года."""
+    from pathlib import Path
+    from .models import Article, EcoProjectImage, ProjectParticipation
+    pids = list(ProjectParticipation.objects.filter(user=user, status='attended', project__date__year=year)
+                .order_by('-project__date').values_list('project_id', flat=True))
+    rels = []
+    for pid in pids:                    # по одному кадру с мероприятия, чтобы не три фото с одного
+        rels += list(EcoProjectImage.objects.filter(project_id=pid).order_by('order').values_list('image', flat=True)[:1])
+        rels += [x for x in impact.get(pid).get("photos", [])[:1] if x not in rels]
+    rels += list(Article.objects.filter(created_at__year=year).exclude(cover_image='').exclude(cover_image=None)
+                 .order_by('-created_at').values_list('cover_image', flat=True)[:6])
+    out = []
+    for rel in rels:
+        try:
+            im = Image.open(Path(settings.MEDIA_ROOT) / rel); im.load(); out.append(im)
+        except Exception:
+            continue
+        if len(out) >= limit:
+            break
+    return out
+
+
 def image_for(user, year: int, lang: str) -> bytes:
-    return to_jpg(render(stats(user, year), lang))
+    """Сторис: новый вид «скрапбук» (app_telegram/wrapped_card.py)."""
+    from . import wrapped_card
+    return to_jpg(wrapped_card.render(stats(user, year), lang, photos_for(user, year), "scrapbook"))

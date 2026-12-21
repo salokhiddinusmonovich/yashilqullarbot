@@ -45,7 +45,35 @@ def keyboard(bot, lang):
 async def send_one(bot, user, year: int, lang: str):
     data = await _image(user, year, lang)
     await bot.send_photo(user.tg_id, InputFile(BytesIO(data), filename=f"YashilQollar_{year}.jpg"),
-                         caption=t("wr_caption", lang, y=year), reply_markup=keyboard(bot, lang))
+                         caption=t("wr_caption2", lang, y=year), reply_markup=keyboard(bot, lang))
+
+
+async def send_all(bot, year: int, key: str, progress=None) -> int:
+    """Ручная рассылка всем, кто был на мероприятиях за год (основатель подтверждает в боте).
+    Отмечаем в отдельном ключе: старая автоматическая рассылка не мешает, повтор не дублирует."""
+    r = _aclient()
+    done = {int(x) for x in await r.smembers(key)}
+    people = [u for u in await _people(year) if u.tg_id not in done]
+    langs = await langs_of([u.tg_id for u in people])
+    sent = 0
+    for i, u in enumerate(people):
+        try:
+            await send_one(bot, u, year, langs.get(u.tg_id) or "uz")
+            sent += 1
+        except exceptions.RetryAfter as e:
+            await asyncio.sleep(e.timeout)
+            continue
+        except exceptions.TelegramAPIError:
+            pass
+        except Exception:
+            log.exception("wrapped send_all")
+            continue
+        await r.sadd(key, u.tg_id)
+        await r.expire(key, 120 * 86400)
+        if progress and i and i % 100 == 0:
+            await progress(i, len(people))
+        await asyncio.sleep(0.08)
+    return sent
 
 
 async def send_due(bot, now=None) -> int:
