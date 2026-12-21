@@ -43,6 +43,8 @@ def main(filters):
             print(f"  ❌ {p.stem:<18} УПАЛ")
             tail = [ln for ln in out.strip().splitlines() if ln.strip()][-12:]
             print("     " + "\n     ".join(tail))
+            if os.environ.get("GITHUB_ACTIONS"):          # причина видна прямо на странице запуска, без чтения лога
+                print(f"::error title={p.stem}::" + "%0A".join(tail).replace("\r", ""))
     print(f"\n{'❌ Упало: ' + ', '.join(failed) if failed else '✅ Всё прошло'} — {total} проверок за {time.time() - start:.0f} с")
     return 1 if failed else 0
 
