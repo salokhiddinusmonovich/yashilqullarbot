@@ -22,9 +22,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # asyncpg, frozenlist, multidict, yarl: у закреплённых версий нет готовых сборок под Python 3.12 — компиляция падала
       - name: "Зависимости (как в tests/ — aiogram без зависимостей, redis 5 для fakeredis)"
         run: |
-          grep -viE "^(aiohttp|greenlet|aiogram|django|redis)==" requirements.txt > /tmp/req.txt
+          grep -viE "^(aiohttp|greenlet|aiogram|django|redis|asyncpg|frozenlist|multidict|yarl)==" requirements.txt > /tmp/req.txt
           pip install -q -r /tmp/req.txt -r tests/requirements.txt aiohttp greenlet "Django==4.2.4"
           pip install -q "aiogram==2.25.1" --no-deps
       - name: Тесты
