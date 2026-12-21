@@ -46,6 +46,8 @@ async def edit_caption(self, *a, caption=None, reply_markup=None, **k): EDITS.ap
 async def edit_kb(self, *a, reply_markup=None, **k): EDITS.append((None, reply_markup))
 async def answer_cb(self, callback_query_id=None, text=None, **k): ALERTS.append(text)
 Bot.send_message, Bot.send_photo, Bot.download_file_by_id = send_message, send_photo, download
+async def pic_download(self, destination_file=None, **k): destination_file.write(FILES[self.file_id])
+types.PhotoSize.download = pic_download
 Bot.edit_message_caption, Bot.edit_message_reply_markup, Bot.answer_callback_query = edit_caption, edit_kb, answer_cb
 
 class Cfg:
@@ -57,9 +59,10 @@ vol = TGUser.objects.create(tg_id=700, fullname="Aziza <b>", region="jizzakh", u
 adm = TGUser.objects.create(tg_id=701, fullname="Admin", role="Founder")
 adm2 = TGUser.objects.create(tg_id=702, fullname="Admin2", role="Founder")
 TGUser.objects.create(tg_id=703, fullname="Oddiy admin", is_admin=True)
+NAMES = {700: "aziza"}
 def feed(uid, **kw):
     """Настоящий апдейт через весь диспетчер: проверяем и порядок регистрации хендлеров."""
-    who = {"id": uid, "is_bot": False, "first_name": "T"}; msg = {"message_id": 1, "date": 0, "chat": {"id": uid, "type": "private"}}
+    who = {"id": uid, "is_bot": False, "first_name": "T", **({"username": NAMES[uid]} if uid in NAMES else {})}; msg = {"message_id": 1, "date": 0, "chat": {"id": uid, "type": "private"}}
     if "data" in kw: u = {"callback_query": {"id": "1", "from": who, "chat_instance": "1", "data": kw["data"], "message": msg}}
     else:
         if kw.get("text", "").startswith("/"): kw["entities"] = [{"type": "bot_command", "offset": 0, "length": len(kw["text"].split()[0])}]
@@ -103,6 +106,30 @@ check(any(x[0] == 700 and "+5" in x[1] and "<b>5</b>" in x[1] for x in OUT) and 
 feed(702, data="pfm:a:1"); check(bal() == 5 and "Allaqachon" in ALERTS[0], "второй основатель — «уже решено», баллы не удвоились")
 feed(702, data="pfm:r:1"); check(PF.get(1)["status"] == "approved", "одобренное уже не отклонить")
 
+# ── исключение: @shahlo_zarifova одобряет наравне с основателями ──
+sh = TGUser.objects.create(tg_id=704, fullname="Shahlo", username="old_name"); NAMES[704] = "Shahlo_Zarifova"
+def fresh():
+    TGUser.objects.filter(tg_id=705).delete(); return TGUser.objects.create(tg_id=705, fullname="Yangi")
+new5 = fresh(); feed(704, text="/skrinshot"); check(TGUser.objects.get(id=sh.id).username == "Shahlo_Zarifova", "username обновился из Telegram")
+photo(705, "sh1", shot(41)); check([x[0] for x in PHOTOS] == [701, 702, 704], "карточка основателям и ей")
+sid = PF.all_proofs()[0]["id"]; feed(704, data=f"pfm:a:{sid}"); check(PF.get(sid)["status"] == "approved" and bal(new5) == 5, "она одобрила → +5")
+photo(704, "sh2", shot(42)); sid = PF.all_proofs()[0]["id"]; check([x[0] for x in PHOTOS] == [701, 702], "её собственный скриншот — только основателям")
+feed(704, data=f"pfm:a:{sid}"); check(PF.get(sid)["status"] == "new" and bal(sh) == 0, "свой скриншот сама не одобрит")
+fake = TGUser.objects.create(tg_id=706, fullname="Fake", username="shahlo_zarifova"); feed(706, data=f"pfm:a:{sid}")
+check(PF.get(sid)["status"] == "new" and bal(sh) == 0, "чужой с таким username в базе (не в Telegram) — не одобрит")
+from API.serializers import ProfileSerializer
+ps = ProfileSerializer(new5, data={"username": "shahlo_zarifova"}, partial=True); ps.is_valid(raise_exception=True); ps.save()
+check(not TGUser.objects.get(id=new5.id).username, "username через профиль не поменять")
+fake.delete()
+
+# ── брошенная анкета: раньше бот молчал ──
+async def stuck(): await dp.current_state(chat=705, user=705).set_state(SpotStates.location.state)
+asyncio.run(stuck()); photo(705, "sh3", shot(43)); check(OUT and "+5" in OUT[0][1] and len(PHOTOS) == 3, "человек застрял в другой анкете — картинка всё равно принята")
+import tgbot.handlers.admin_scan as AS
+def boom(b): raise RuntimeError("zxing")
+rq, AS.read_qr = AS.read_qr, boom; photo(703, "adm1", shot(44)); AS.read_qr = rq
+check(OUT and "+5" in OUT[0][1], "админ прислал картинку, чтение QR упало — ответ всё равно есть")
+
 # ── повтор, похожий, лимит ──
 photo(700, "b", shot(1)); check("allaqachon" in OUT[0][1] and PF.left_today(vol.id) == 2, "тот же файл — не принимаем, лимит не тратится")
 photo(700, "c", shot(1, 60)); check("⚠️" in PHOTOS[0][2] and "#1" in PHOTOS[0][2], "пережатая копия — основателю «похож на #1»")
@@ -119,7 +146,7 @@ new = TGUser.objects.create(tg_id=800, fullname="Madina", region="jizzakh")
 up = lambda b: SimpleUploadedFile("s.png", b, "image/png")
 r = call(new); check(r["left"] == 3 and r["items"] == [] and r["points"] == 5, "GET: лимит и баллы")
 r = call(new, {"photo": up(shot(8))}); check(r["result"] == "ok" and r["left"] == 2 and r["items"][0]["status"] == "new", "POST: на проверке")
-PHOTOS.clear(); asyncio.run(TASKS[-1](bot)); check([x[0] for x in PHOTOS] == [701, 702], "из Mini App — та же карточка основателям")
+PHOTOS.clear(); asyncio.run(TASKS[-1](bot)); check([x[0] for x in PHOTOS] == [701, 702, 704], "из Mini App — та же карточка основателям")
 check(call(new, {"photo": up(b"not image")})["result"] == "bad" and call(new, {"x": "1"})["result"] == "bad", "не картинка / без файла — bad")
 check(call(new, {"photo": up(shot(8))})["result"] == "dup" and call(new)["left"] == 2, "повтор — dup")
 check(all(p["id"] != r["items"][0]["id"] for p in call(vol)["items"]), "чужие скриншоты не видны")

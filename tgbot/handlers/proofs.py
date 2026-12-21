@@ -22,8 +22,15 @@ log = logging.getLogger(__name__)
 
 @sync_to_async
 def _user(tg: int):
+    from aiogram.types import User
     from app_telegram.models import TGUser
-    return TGUser.objects.filter(tg_id=tg).first()
+    user = TGUser.objects.filter(tg_id=tg).first()
+    # username — всегда тот, что в Telegram сейчас: в базе он мог устареть, а по нему даётся право одобрять
+    live = User.get_current()
+    if user and live and live.id == tg and (live.username or "") != (user.username or ""):
+        user.username = live.username or ""
+        user.save(update_fields=["username"])
+    return user
 
 
 # ─────────── волонтёр ───────────
@@ -44,7 +51,8 @@ async def proof_start(message: types.Message, state: FSMContext):
 
 
 async def photo_input(message: types.Message):
-    """Картинка вне анкет (state=None) — это скриншот."""
+    """Картинка, которую не забрал ни один обработчик выше, — это скриншот. Состояние не важно:
+    человек мог бросить какую-то анкету на полпути, и раньше бот на его картинку просто молчал."""
     from app_telegram import proofs as PF
     if message.photo:
         fid = message.photo[-1].file_id
@@ -86,7 +94,7 @@ async def notify_moderators(bot, p: dict, author) -> int:
     from django.conf import settings
     from pathlib import Path
     from app_telegram import proofs as PF
-    mods = await sync_to_async(PF.moderators_for)()
+    mods = [m for m in await sync_to_async(PF.moderators_for)() if PF.can_moderate(m, p)]
     langs = await langs_of([m.tg_id for m in mods])
     fid, sent = None, 0
     for m in mods:
@@ -133,7 +141,7 @@ async def mod_callback(call: types.CallbackQuery):
     me = await _user(call.from_user.id)
     lang = await lang_of(call.from_user.id)
     p = await sync_to_async(PF.get)(pid)
-    if not p or not PF.can_moderate(me):
+    if not p or not PF.can_moderate(me, p):
         await call.answer(t("proof_m_denied", lang), show_alert=True)
         return
     p, now = await sync_to_async(PF.decide)(pid, act == "a", call.from_user.id)
@@ -172,4 +180,4 @@ def register_proof_photo(dp: Dispatcher):
     """После всех: картинка в личке, которую никто не ждал (не анкета, не QR для админа), — скриншот на проверку."""
     from app_telegram import proofs as PF
     if PF.ON:
-        dp.register_message_handler(photo_input, content_types=[types.ContentType.PHOTO, types.ContentType.DOCUMENT], state=None)
+        dp.register_message_handler(photo_input, content_types=[types.ContentType.PHOTO, types.ContentType.DOCUMENT], state="*")

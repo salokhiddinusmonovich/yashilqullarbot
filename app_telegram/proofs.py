@@ -2,10 +2,11 @@
 📸 Skrinshot → ball — волонтёр рассказал о проекте, прислал скриншот, основатель одобрил → баллы. ТЕСТОВЫЙ РЕЖИМ.
 
 Поток: любая картинка, присланная боту в личку вне других анкет (tgbot/handlers/proofs.py), или выбранная в Mini App.
-Никаких кнопок и видов. Карточка ✅ / ❌ приходит ТОЛЬКО основателям (роль Founder); обычные админы не решают,
+Никаких кнопок и видов. Карточка ✅ / ❌ приходит основателям (роль Founder) и тем, кто в PROOF_MODERATORS; обычные админы не решают,
 в Django-админке список только для просмотра. Одобрил — баллы сразу в общий баланс (TGUser.balance), автору сообщение.
 
-.env: PROOFS=0 — выключить всё (бот и Mini App), PROOF_POINTS=5 — баллы за скриншот, PROOF_PER_DAY=3 — лимит в день.
+.env: PROOFS=0 — выключить всё (бот и Mini App), PROOF_POINTS=5 — баллы за скриншот, PROOF_PER_DAY=3 — лимит в день,
+PROOF_MODERATORS=username1,username2 — кто ещё, кроме основателей, может одобрять.
 Тот же файл второй раз не принимаем, похожий на уже присланный — отмечаем «⚠️».
 
 Хранение — Redis db 6, как у spots.py (схему БД не трогаем):
@@ -33,6 +34,7 @@ ON = os.environ.get("PROOFS", "1") != "0"
 POINTS = int(os.environ.get("PROOF_POINTS", "5"))
 STATUSES = ("new", "approved", "rejected")
 PER_DAY = int(os.environ.get("PROOF_PER_DAY", "3"))
+MODERATORS = {u.strip().lstrip("@").lower() for u in os.environ.get("PROOF_MODERATORS", "shahlo_zarifova").split(",") if u.strip()}
 MAX_BYTES = 15 * 1024 * 1024
 SIMILAR = 3           # сколько бит из 64 могут отличаться, чтобы считать картинки похожими
 
@@ -84,14 +86,23 @@ def _many(key: str, limit: int) -> list:
 
 
 def moderators_for() -> list:
-    """Кто решает: роль Founder. Галочки is_admin недостаточно — баллы начисляет только основатель."""
+    """Кто решает: роль Founder и исключения из PROOF_MODERATORS. Галочки is_admin недостаточно."""
+    from django.db.models import Q
     from .models import TGUser
-    return list(TGUser.objects.filter(role=TGUser.Role.FOUNDER, tg_id__isnull=False))
+    who = Q(role=TGUser.Role.FOUNDER)
+    for name in MODERATORS:
+        who |= Q(username__iexact=name) | Q(username__iexact=f"@{name}")
+    return list(TGUser.objects.filter(who, tg_id__isnull=False))
 
 
-def can_moderate(user) -> bool:
+def can_moderate(user, p: dict | None = None) -> bool:
+    """p — конкретный скриншот: свой собственный может одобрить только основатель."""
     from .models import TGUser
-    return bool(user and user.role == TGUser.Role.FOUNDER)
+    if not user:
+        return False
+    if user.role == TGUser.Role.FOUNDER:
+        return True
+    return (user.username or "").lstrip("@").lower() in MODERATORS and not (p and p["uid"] == user.id)
 
 
 def all_proofs(status: str | None = None) -> list:

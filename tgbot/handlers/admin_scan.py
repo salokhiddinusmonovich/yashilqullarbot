@@ -252,14 +252,19 @@ async def qr_photo(message: types.Message):
     """Админ прислал фото/скриншот: есть QR человека — спрашиваем мероприятие; нет — дальше, другим обработчикам."""
     if not await _admin(message.from_user.id):
         raise SkipHandler()
-    buf = BytesIO()
     if message.photo:
-        await message.photo[-1].download(destination_file=buf)
+        pic = message.photo[-1]
     elif message.document and (message.document.mime_type or "").startswith("image/"):
-        await message.document.download(destination_file=buf)
+        pic = message.document
     else:
         raise SkipHandler()
-    tg = await sync_to_async(read_qr)(buf.getvalue())
+    try:
+        buf = BytesIO()
+        await pic.download(destination_file=buf)
+        tg = await sync_to_async(read_qr)(buf.getvalue())
+    except Exception:
+        log.exception("qr photo")     # сбой чтения QR не должен оставлять картинку без ответа
+        tg = None
     if not tg:
         raise SkipHandler()
     await admin_pick(message, tg)

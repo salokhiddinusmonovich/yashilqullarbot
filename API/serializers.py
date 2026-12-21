@@ -38,8 +38,9 @@ class ProfileSerializer(serializers.ModelSerializer):
             'balance', 'rank', 'projects_count', 
             'age', 'email', 'phone', 'education_place', 'experience', 'role'
         ]
-        # Запрещаем юзеру самому себе накручивать баланс, ранг и роль через PATCH (роль Founder одобряет баллы)
-        read_only_fields = ['tg_id', 'balance', 'rank', 'projects_count', 'role']
+        # Запрещаем юзеру самому себе накручивать баланс, ранг и роль через PATCH (роль Founder одобряет баллы);
+        # username берём только из Telegram: по нему даётся право одобрять (PROOF_MODERATORS)
+        read_only_fields = ['tg_id', 'username', 'balance', 'rank', 'projects_count', 'role']
 
     def get_projects_count(self, obj):
         # Подсчитываем количество проектов, где статус 'attended' (Келди)
