@@ -9,7 +9,7 @@ from .api import (
 from .api import EcoProjectViewSet, JoinProjectView
 
 
-from .api import RegionTeamView, PublicProfileView,PartnerListView, LeaderboardView, RegionalTeamOverviewView
+from .api import RegionTeamView, PublicProfileView,PartnerListView, LeaderboardView, RegionalTeamOverviewView, VacancyApplyView
 
 from . import webapp
 
@@ -79,6 +79,7 @@ urlpatterns += [
     path('users/<int:pk>/profile/', PublicProfileView.as_view(), name='public-profile'),
 
     path('partners/', PartnerListView.as_view(), name='partner-list'),
+    path('vacancies/apply/', VacancyApplyView.as_view(), name='vacancy-apply'),
     path('leaderboard/', LeaderboardView.as_view(), name='leaderboard'),
     path('team/regional-overview/', RegionalTeamOverviewView.as_view(), name='team-regional-overview'),
 ]

@@ -451,6 +451,29 @@ class PublicProfileView(generics.RetrieveAPIView):
     permission_classes = [AllowAny]
 
 
+class VacancyApplyView(views.APIView):
+    """
+    POST /vacancies/apply/ — отклик с сайта. Не храним: бот сразу пересылает его всем основателям.
+    Ошибка формы — 400 {"field": имя_поля}; слишком часто — 429.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        from app_telegram import vacancies as V
+        if (request.data.get("website") or "").strip():              # скрытое поле: его заполняют только боты
+            return Response({"ok": True})
+        try:
+            a = V.clean(request.data)
+        except V.Invalid as e:
+            return Response({"field": e.field}, status=400)
+        ip = (request.META.get("HTTP_X_FORWARDED_FOR") or request.META.get("REMOTE_ADDR") or "").split(",")[0].strip()
+        if not V.allowed(ip):
+            return Response({"error": "too_often"}, status=429)
+        V.send(a)
+        return Response({"ok": True})
+
+
 class PartnerListView(generics.ListAPIView):
     """
     GET /partners/
