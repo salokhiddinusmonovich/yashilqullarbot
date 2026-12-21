@@ -1,0 +1,142 @@
+"""📸 Skrinshot → ball: бот, админы, Mini App, админка."""
+import os, sys, asyncio, io, tempfile
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
+import django; django.setup()
+from django.conf import settings; settings.ALLOWED_HOSTS = ["*"]; settings.MEDIA_ROOT = tempfile.mkdtemp()
+from django.core.management import call_command
+call_command("migrate", run_syncdb=True, verbosity=0)
+import fakeredis, fakeredis.aioredis, tgbot.services.lang as L
+srv = fakeredis.FakeServer(); L._sync = fakeredis.FakeRedis(server=srv, decode_responses=True); L._async = fakeredis.aioredis.FakeRedis(server=srv, decode_responses=True)
+import app_telegram.telegram as TT
+BG, TASKS, OUT, PHOTOS = [], [], [], []
+TT.send_in_background = lambda m, on_done=None: BG.extend(m)
+TT.run_with_bot_in_background = lambda fn: TASKS.append(fn)
+from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client
+from PIL import Image, ImageDraw
+from rest_framework.test import APIRequestFactory, force_authenticate
+from aiogram import Bot, Dispatcher, types
+from aiogram.contrib.fsm_storage.memory import MemoryStorage
+from app_telegram.models import TGUser
+from app_telegram import proofs as PF
+import app_telegram.admin as ADM; ADM.send_in_background = TT.send_in_background
+from API import webapp as W
+import bot as B
+
+ok = 0
+def check(c, m):
+    global ok; assert c, m; ok += 1; print("  ✓", m)
+def shot(seed, quality=90):
+    im = Image.new("RGB", (540, 960), (250, 250, 250)); d = ImageDraw.Draw(im)
+    for i in range(12):
+        x, y = (seed * 97 + i * 173) % 440, (seed * 211 + i * 307) % 860
+        d.rectangle((x, y, x + 100, y + 90), fill=((seed * 53 + i * 40) % 256, i * 20, (seed * 31) % 256))
+    b = io.BytesIO(); im.save(b, "JPEG", quality=quality); return b.getvalue()
+
+FILES = {}
+def ph(fid): return types.PhotoSize(file_id=fid, file_unique_id=fid, width=1, height=1)
+async def send_message(self, chat_id, text, *a, reply_markup=None, **k): OUT.append((chat_id, text, reply_markup))
+async def send_photo(self, chat_id, photo, caption=None, reply_markup=None, **k):
+    PHOTOS.append((chat_id, photo, caption, reply_markup)); return types.Message(message_id=5, photo=[ph("SENT")])
+async def download(self, fid, destination=None, **k): destination.write(FILES[fid])
+EDITS, ALERTS = [], []
+async def edit_caption(self, *a, caption=None, reply_markup=None, **k): EDITS.append((caption or (a[3] if len(a) > 3 else None), reply_markup))
+async def edit_kb(self, *a, reply_markup=None, **k): EDITS.append((None, reply_markup))
+async def answer_cb(self, callback_query_id=None, text=None, **k): ALERTS.append(text)
+Bot.send_message, Bot.send_photo, Bot.download_file_by_id = send_message, send_photo, download
+Bot.edit_message_caption, Bot.edit_message_reply_markup, Bot.answer_callback_query = edit_caption, edit_kb, answer_cb
+
+class Cfg:
+    class misc: miniapp_url = "https://app.yashilqollar.uz"
+    class tg_bot: admin_ids = []
+bot = Bot(token="123456:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"); bot["config"] = Cfg
+dp = Dispatcher(bot, storage=MemoryStorage()); B.register_all_filters(dp); B.register_all_handlers(dp)
+vol = TGUser.objects.create(tg_id=700, fullname="Aziza <b>", region="jizzakh", username="aziza")
+adm = TGUser.objects.create(tg_id=701, fullname="Admin", role="Founder")
+adm2 = TGUser.objects.create(tg_id=702, fullname="Admin2", role="Founder")
+TGUser.objects.create(tg_id=703, fullname="Oddiy admin", is_admin=True)
+def feed(uid, **kw):
+    """Настоящий апдейт через весь диспетчер: проверяем и порядок регистрации хендлеров."""
+    who = {"id": uid, "is_bot": False, "first_name": "T"}; msg = {"message_id": 1, "date": 0, "chat": {"id": uid, "type": "private"}}
+    if "data" in kw: u = {"callback_query": {"id": "1", "from": who, "chat_instance": "1", "data": kw["data"], "message": msg}}
+    else:
+        if kw.get("text", "").startswith("/"): kw["entities"] = [{"type": "bot_command", "offset": 0, "length": len(kw["text"].split()[0])}]
+        u = {"message": {**msg, "from": who, **kw}}
+    async def go():
+        Dispatcher.set_current(dp); Bot.set_current(bot)
+        await dp.process_update(types.Update(**{"update_id": 1, **u})); await asyncio.sleep(0.3)
+    OUT.clear(); PHOTOS.clear(); EDITS.clear(); ALERTS.clear(); asyncio.run(go())
+def photo(uid, fid, data, caption=None):
+    FILES[fid] = data
+    feed(uid, photo=[{"file_id": fid, "file_unique_id": fid, "width": 1, "height": 1}], **({"caption": caption} if caption else {}))
+def cbs(kb): return [b.callback_data for r in kb.inline_keyboard for b in r]
+bal = lambda u=vol: TGUser.objects.get(id=u.id).balance
+
+# ── волонтёр в боте: просто картинка, без кнопок ──
+feed(999, text="/skrinshot"); check("ro'yxatdan" in OUT[0][1], "без регистрации — «сначала зарегистрируйтесь»")
+photo(999, "z", shot(99)); check("ro'yxatdan" in OUT[0][1] and not PF.all_proofs(), "картинка без регистрации — тоже")
+for text in ("/skrinshot", "/start proof"):
+    feed(700, text=text); check("+5" in OUT[0][1] and not OUT[0][2], f"{text!r} → подсказка без кнопок")
+photo(700, "a", shot(1), "https://instagram.com/x <i>")
+check("#1" in OUT[0][1] and "+5" in OUT[0][1] and bal() == 0, "прислал картинку → сразу на проверке, баллов ещё нет")
+check([x[0] for x in PHOTOS] == [701, 702], "карточка только основателям, обычному админу (is_admin) — нет")
+check("&lt;b&gt;" in PHOTOS[0][2] and "&lt;i&gt;" in PHOTOS[0][2] and cbs(PHOTOS[0][3]) == ["pfm:a:1", "pfm:r:1"], "имя и подпись экранированы, кнопки ✅ / ❌")
+check(PHOTOS[1][1] == "SENT", "второму основателю — по file_id, без повторной загрузки")
+feed(700, document={"file_id": "p", "file_unique_id": "p", "mime_type": "application/pdf"}); check(len(PF.all_proofs()) == 1 and not PHOTOS, "PDF — не скриншот")
+from tgbot.handlers.spots import SpotStates
+def step(st):
+    async def go(): await dp.current_state(chat=700, user=700).set_state(st)
+    asyncio.run(go())
+step(SpotStates.photos.state); photo(700, "s", shot(77)); step(None)
+check(len(PF.all_proofs()) == 1, "фото внутри другой анкеты (📍 Iflos joy) скриншотом не становится")
+
+# ── решает только основатель ──
+for uid in (703, 700):
+    feed(uid, data="pfm:a:1"); a1 = ALERTS[0]; feed(uid, data="pfm:r:1"); check("asoschi" in a1 and "asoschi" in ALERTS[0] and bal() == 0 and PF.get(1)["status"] == "new", f"{uid}: не основатель — ни одобрить, ни отклонить")
+    feed(uid, text="/skrinshot"); q = OUT[0][2]; feed(uid, data="pfq"); check(not q and not PHOTOS, f"{uid}: очередь не видна и не открывается")
+feed(701, text="/skrinshot"); check(cbs(OUT[0][2]) == ["pfq"], "основателю — кнопка «Проверить»")
+feed(701, data="pfq"); check(cbs(PHOTOS[0][3]) == ["pfm:a:1", "pfm:r:1"], "очередь присылает карточку с кнопками")
+feed(701, data="pfm:a:1"); check(bal() == 5 and PF.get(1)["status"] == "approved", "✅ → +5 в общий баланс")
+check(any(x[0] == 700 and "+5" in x[1] and "<b>5</b>" in x[1] for x in OUT) and "Admin" in EDITS[0][0], "автору сообщение с балансом, в карточке — кто решил")
+feed(702, data="pfm:a:1"); check(bal() == 5 and "Allaqachon" in ALERTS[0], "второй основатель — «уже решено», баллы не удвоились")
+feed(702, data="pfm:r:1"); check(PF.get(1)["status"] == "approved", "одобренное уже не отклонить")
+
+# ── повтор, похожий, лимит ──
+photo(700, "b", shot(1)); check("allaqachon" in OUT[0][1] and PF.left_today(vol.id) == 2, "тот же файл — не принимаем, лимит не тратится")
+photo(700, "c", shot(1, 60)); check("⚠️" in PHOTOS[0][2] and "#1" in PHOTOS[0][2], "пережатая копия — основателю «похож на #1»")
+pid = PF.all_proofs()[0]["id"]
+feed(701, data=f"pfm:r:{pid}"); check(PF.get(pid)["status"] == "rejected" and bal() == 5 and any(x[0] == 700 and "tasdiqlanmadi" in x[1] for x in OUT), "❌ → отклонён сразу, баллов нет, автору сообщение")
+photo(700, "d", shot(5)); check("⚠️" not in PHOTOS[0][2], "другой скриншот — без предупреждения")
+photo(700, "e", shot(6)); check("Bugun 3" in OUT[0][1] and not PHOTOS, "больше 3 в день — «завтра»")
+
+# ── Mini App ──
+f = APIRequestFactory()
+def call(u, data=None):
+    req = f.post("/x", data, format="multipart") if data is not None else f.get("/x"); force_authenticate(req, user=u); return W.ProofsView.as_view()(req).data
+new = TGUser.objects.create(tg_id=800, fullname="Madina", region="jizzakh")
+up = lambda b: SimpleUploadedFile("s.png", b, "image/png")
+r = call(new); check(r["left"] == 3 and r["items"] == [] and r["points"] == 5, "GET: лимит и баллы")
+r = call(new, {"photo": up(shot(8))}); check(r["result"] == "ok" and r["left"] == 2 and r["items"][0]["status"] == "new", "POST: на проверке")
+PHOTOS.clear(); asyncio.run(TASKS[-1](bot)); check([x[0] for x in PHOTOS] == [701, 702], "из Mini App — та же карточка основателям")
+check(call(new, {"photo": up(b"not image")})["result"] == "bad" and call(new, {"x": "1"})["result"] == "bad", "не картинка / без файла — bad")
+check(call(new, {"photo": up(shot(8))})["result"] == "dup" and call(new)["left"] == 2, "повтор — dup")
+check(all(p["id"] != r["items"][0]["id"] for p in call(vol)["items"]), "чужие скриншоты не видны")
+
+# ── админка ──
+User.objects.create_superuser("adm", "a@a.uz", "pw"); User.objects.create_user("viewer", password="pw", is_staff=True)
+url = "/admin/app_telegram/projectparticipation/proofs/"; mid = r["items"][0]["id"]
+cl = Client(); cl.login(username="viewer", password="pw"); check(cl.get(url).status_code == 403, "без прав — 403")
+cl = Client(); cl.login(username="adm", password="pw")
+html = cl.get(url).content.decode(); check("Madina" in html and f"#{mid}" in html, "админка: новые скриншоты")
+cl.post(url, {"id": mid, "act": "approve"}); check(bal(new) == 0 and PF.get(mid)["status"] == "new" and 'value="approve"' not in html, "в админке одобрить нельзя даже суперпользователю")
+feed(701, data=f"pfm:a:{mid}"); feed(701, data=f"pfm:a:{mid}"); check(bal(new) == 5, "основатель одобрил дважды → +5 один раз")
+req = f.get("/x"); force_authenticate(req, user=TGUser.objects.get(id=new.id))
+check(W.BootstrapView.as_view()(req).data["proofs"] == {"earned": 5, "pending": 0, "max": 5}, "bootstrap: заработано 5")
+check("proofs/" in cl.get("/admin/").content.decode(), "ссылка на главной админки")
+from API.api import ProfileView
+req = f.patch("/x", {"role": "Founder", "fullname": "Madina M"}, format="json"); force_authenticate(req, user=TGUser.objects.get(id=new.id)); ProfileView.as_view()(req)
+u = TGUser.objects.get(id=new.id); check(u.role != "Founder" and u.fullname == "Madina M", "сделать себя основателем через профиль нельзя")
+PF.ON = False; check(PF.summary(new.id) is None and call(new, {"photo": up(shot(30))})["result"] == "bad", "PROOFS=0 — выключено"); PF.ON = True
+print(f"OK: {ok} проверок")

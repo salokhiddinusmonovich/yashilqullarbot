@@ -44,6 +44,7 @@ urlpatterns = [
     path('webapp/spots/<int:pk>/', webapp.SpotView.as_view(), name='webapp-spot'),
     path('webapp/spots/photo/', webapp.SpotPhotoView.as_view(), name='webapp-spot-photo'),
     path('webapp/spots/<int:pk>/confirm/', webapp.SpotConfirmView.as_view(), name='webapp-spot-confirm'),
+    path('webapp/proofs/', webapp.ProofsView.as_view(), name='webapp-proofs'),
     path('spots/', webapp.PublicSpotsView.as_view(), name='public-spots'),
 
     # ── Telegram bot login (без изменений) ──

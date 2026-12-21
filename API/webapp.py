@@ -30,7 +30,7 @@ from rest_framework import status, views
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from app_telegram import certificates, cv, impact, referrals, services, spots, waitlist, wrapped
+from app_telegram import certificates, cv, impact, proofs, referrals, services, spots, waitlist, wrapped
 from app_telegram.models import TGUser, EcoProject, ProjectParticipation
 from app_telegram.telegram import send_in_background, is_channel_member
 from app_telegram.thumbs import thumb_url
@@ -213,6 +213,7 @@ def bootstrap_data(request, user: TGUser, lang: str = None):
         "impact": my_impact(user),
         "wrapped": wrapped_info(user, lang),
         "spots": spots_summary(user),
+        "proofs": proofs.summary(user.id),
         "regions": [[code, region_label(code, lang)] for code in TGUser.Region.values],
     }
 
@@ -949,3 +950,37 @@ class PublicSpotsView(views.APIView):
         resp = Response({"spots": items, "counts": {k: sum(1 for x in items if x["status"] == k) for k in spots.PUBLIC}})
         resp["Cache-Control"] = "public, max-age=300"
         return resp
+
+
+# ─────────────────────────── 📸 Skrinshot → ball ───────────────────────────
+
+class ProofsView(_Auth):
+    """
+    GET  /webapp/proofs/ — мои скриншоты, сколько баллов, сколько ещё можно сегодня.
+    POST /webapp/proofs/ (multipart: photo) → {result: ok | limit | dup | bad, ...то же, что GET}
+    Основателям (роль Founder) бот присылает карточку с ✅ / ❌ — как и из чата.
+    """
+
+    def _state(self, user):
+        return {"items": [proofs.payload(p) for p in proofs.of_user(user.id)], "per_day": proofs.PER_DAY,
+                "left": proofs.left_today(user.id), "points": proofs.POINTS}
+
+    def get(self, request):
+        return Response(self._state(request.user))
+
+    def post(self, request):
+        from app_telegram.telegram import run_with_bot_in_background
+        user = request.user
+        f = request.FILES.get("photo")
+        try:
+            if not proofs.ON or not f or f.size > proofs.MAX_BYTES:
+                raise proofs.Refused("bad")
+            p = proofs.create(user, f.read())
+        except proofs.Refused as e:
+            return Response({"result": e.code, **self._state(user)})
+
+        async def notify(bot):
+            from tgbot.handlers.proofs import notify_moderators
+            await notify_moderators(bot, p, user)
+        run_with_bot_in_background(notify)
+        return Response({"result": "ok", **self._state(user)})

@@ -1517,4 +1517,21 @@ TEXTS = {
     "wr_soon": {"uz": "🎁 Yil yakunlari dekabrda chiqadi. Hozircha tadbirlarga qatnashing — yakun yanada chiroyli bo'ladi! 😉",
                 "ru": "🎁 Итоги года выйдут в декабре. А пока ходите на мероприятия — итоги будут ещё красивее! 😉",
                 "en": "🎁 Year results come out in December. Until then, join events — your results will look even better! 😉"},
+
+    # ── 📸 Skrinshot → ball (tgbot/handlers/proofs.py, app_telegram/proofs.py) ──
+    "proof_intro": {'uz': "📸 <b>Skrinshot yuboring — ball oling!</b>\nYashil Qo'llar haqida ijtimoiy tarmoqda ulashing va skrinshotini shu yerga yuboring. Asoschi tasdiqlasa — <b>+{pts} ball</b>. Kuniga {n} tagacha.", 'ru': "📸 <b>Пришлите скриншот — получите баллы!</b>\nРасскажите о Yashil Qo'llar в соцсетях и пришлите скриншот прямо сюда. Основатель одобрит — <b>+{pts} баллов</b>. До {n} в день.", 'en': "📸 <b>Send a screenshot — get points!</b>\nShare Yashil Qo'llar on social media and send the screenshot right here. Once the founder approves it — <b>+{pts} points</b>. Up to {n} a day."},
+    "proof_sent": {'uz': '✅ Skrinshot <b>#{id}</b> qabul qilindi, asoschi tekshiradi. Tasdiqlansa — <b>+{pts} ball</b>.', 'ru': '✅ Скриншот <b>#{id}</b> получен, основатель проверит. Одобрят — <b>+{pts} баллов</b>.', 'en': '✅ Screenshot <b>#{id}</b> received, the founder will check it. If approved — <b>+{pts} points</b>.'},
+    "proof_limit": {'uz': '📸 Bugun {n} ta skrinshot yubordingiz. Ertaga yana yuborishingiz mumkin.', 'ru': '📸 Сегодня вы уже прислали {n} скриншота. Завтра можно снова.', 'en': "📸 You've already sent {n} screenshots today. You can send more tomorrow."},
+    "proof_dup": {'uz': 'Bu skrinshot allaqachon yuborilgan. Boshqasini yuboring.', 'ru': 'Этот скриншот уже присылали. Пришлите другой.', 'en': 'This screenshot was already sent. Please send a different one.'},
+    "proof_bad": {'uz': "Rasmni ochib bo'lmadi. Skrinshotni qaytadan yuboring.", 'ru': 'Не получилось открыть картинку. Пришлите скриншот ещё раз.', 'en': "We couldn't open the image. Please send the screenshot again."},
+    "proof_m_denied": {'uz': 'Buni faqat asoschi hal qiladi.', 'ru': 'Это решает только основатель.', 'en': 'Only the founder can do this.'},
+    "proof_queue": {'uz': '👑 Tekshirish kerak: {n}', 'ru': '👑 Проверить: {n}', 'en': '👑 To review: {n}'},
+    "proof_card": {'uz': '📸 <b>Skrinshot #{id}</b>\n👤 {who} · <b>+{pts} ball</b>', 'ru': '📸 <b>Скриншот #{id}</b>\n👤 {who} · <b>+{pts} баллов</b>', 'en': '📸 <b>Screenshot #{id}</b>\n👤 {who} · <b>+{pts} points</b>'},
+    "proof_similar": {'uz': "⚠️ #{id} skrinshotiga o'xshaydi — tekshiring", 'ru': '⚠️ Похож на скриншот #{id} — проверьте', 'en': '⚠️ Looks like screenshot #{id} — please check'},
+    "proof_m_ok": {'uz': '✅ Tasdiqlash (+{pts})', 'ru': '✅ Одобрить (+{pts})', 'en': '✅ Approve (+{pts})'},
+    "proof_st_new": {'uz': '⏳ Tekshirilmoqda', 'ru': '⏳ На проверке', 'en': '⏳ In review'},
+    "proof_st_approved": {'uz': '✅ Tasdiqlandi', 'ru': '✅ Одобрено', 'en': '✅ Approved'},
+    "proof_st_rejected": {'uz': '❌ Rad etildi', 'ru': '❌ Отклонено', 'en': '❌ Rejected'},
+    "proof_n_approved": {'uz': '🎉 Skrinshot <b>#{id}</b> tasdiqlandi: <b>+{pts} ball</b>! Balansingiz: <b>{balance}</b> 💚', 'ru': '🎉 Скриншот <b>#{id}</b> одобрен: <b>+{pts} баллов</b>! Ваш баланс: <b>{balance}</b> 💚', 'en': '🎉 Screenshot <b>#{id}</b> approved: <b>+{pts} points</b>! Your balance: <b>{balance}</b> 💚'},
+    "proof_n_rejected": {'uz': "Skrinshot <b>#{id}</b> tasdiqlanmadi. Yashil Qo'llar haqidagi boshqa skrinshotni yuborishingiz mumkin.", 'ru': "Скриншот <b>#{id}</b> не одобрен. Можно прислать другой, где видно Yashil Qo'llar.", 'en': "Screenshot <b>#{id}</b> wasn't approved. You can send another one that shows Yashil Qo'llar."},
 }

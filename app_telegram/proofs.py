@@ -1,0 +1,206 @@
+"""
+📸 Skrinshot → ball — волонтёр рассказал о проекте, прислал скриншот, основатель одобрил → баллы. ТЕСТОВЫЙ РЕЖИМ.
+
+Поток: любая картинка, присланная боту в личку вне других анкет (tgbot/handlers/proofs.py), или выбранная в Mini App.
+Никаких кнопок и видов. Карточка ✅ / ❌ приходит ТОЛЬКО основателям (роль Founder); обычные админы не решают,
+в Django-админке список только для просмотра. Одобрил — баллы сразу в общий баланс (TGUser.balance), автору сообщение.
+
+.env: PROOFS=0 — выключить всё (бот и Mini App), PROOF_POINTS=5 — баллы за скриншот, PROOF_PER_DAY=3 — лимит в день.
+Тот же файл второй раз не принимаем, похожий на уже присланный — отмечаем «⚠️».
+
+Хранение — Redis db 6, как у spots.py (схему БД не трогаем):
+  proof:seq               счётчик id
+  proof:<id>              hash  tg, uid, name, points, note, photo, dhash, status, created, handled_by
+  proof:all               zset  id → время
+  proof:user:<uid>        zset  id → время (мои скриншоты)
+  proof:sha               hash  sha256 файла → id
+  proof:rl:<uid>:<дата>   сколько прислал сегодня
+"""
+import hashlib
+import os
+import time
+import uuid
+from html import escape
+from io import BytesIO
+
+from django.db.models import F
+from django.utils import timezone
+from PIL import Image
+
+from .spots import photo_url, save_jpeg  # noqa: F401 — фото храним так же
+
+ON = os.environ.get("PROOFS", "1") != "0"
+POINTS = int(os.environ.get("PROOF_POINTS", "5"))
+STATUSES = ("new", "approved", "rejected")
+PER_DAY = int(os.environ.get("PROOF_PER_DAY", "3"))
+MAX_BYTES = 15 * 1024 * 1024
+SIMILAR = 3           # сколько бит из 64 могут отличаться, чтобы считать картинки похожими
+
+
+class Refused(Exception):
+    """Скриншот не приняли: code = limit | dup | bad."""
+
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+def _r():
+    from tgbot.services.lang import _sclient
+    return _sclient()
+
+
+def _dhash(data: bytes) -> str:
+    """Отпечаток картинки: переживает пережатие Telegram (sha256 — нет)."""
+    with Image.open(BytesIO(data)) as im:
+        px = list(im.convert("L").resize((9, 8)).getdata())
+    bits = 0
+    for y in range(8):
+        for x in range(8):
+            bits = bits << 1 | (px[y * 9 + x] > px[y * 9 + x + 1])
+    return f"{bits:016x}"
+
+
+def _decode(pid: int, h: dict) -> dict | None:
+    if not h:
+        return None
+    p = {**h, "id": pid}
+    for k in ("tg", "uid", "points", "created", "handled_by", "similar"):
+        p[k] = int(p.get(k) or 0)
+    return p
+
+
+def get(pid: int) -> dict | None:
+    return _decode(pid, _r().hgetall(f"proof:{pid}"))
+
+
+def _many(key: str, limit: int) -> list:
+    r = _r()
+    ids = [int(x) for x in r.zrevrange(key, 0, limit - 1)]
+    pipe = r.pipeline()
+    for pid in ids:
+        pipe.hgetall(f"proof:{pid}")
+    return [p for p in map(_decode, ids, pipe.execute()) if p]
+
+
+def moderators_for() -> list:
+    """Кто решает: роль Founder. Галочки is_admin недостаточно — баллы начисляет только основатель."""
+    from .models import TGUser
+    return list(TGUser.objects.filter(role=TGUser.Role.FOUNDER, tg_id__isnull=False))
+
+
+def can_moderate(user) -> bool:
+    from .models import TGUser
+    return bool(user and user.role == TGUser.Role.FOUNDER)
+
+
+def all_proofs(status: str | None = None) -> list:
+    """Все скриншоты, новые первыми."""
+    return [p for p in _many("proof:all", 0) if not status or p["status"] == status]
+
+
+def of_user(uid: int, limit: int = 30) -> list:
+    return _many(f"proof:user:{uid}", limit)
+
+
+def _rl(uid: int) -> str:
+    return f"proof:rl:{uid}:{timezone.localdate().isoformat()}"
+
+
+def left_today(uid: int) -> int:
+    return max(0, PER_DAY - int(_r().get(_rl(uid)) or 0))
+
+
+def create(user, data: bytes, note: str = "") -> dict:
+    """Сохранить скриншот на проверку. Не подошёл — Refused(limit | dup | bad)."""
+    if not data or len(data) > MAX_BYTES:
+        raise Refused("bad")
+    try:
+        dh = _dhash(data)
+    except Exception:
+        raise Refused("bad")
+    r = _r()
+    # место в дневном лимите занимаем сразу (incr атомарный) — иначе две отправки разом обошли бы лимит
+    rl = _rl(user.id)
+    n = r.incr(rl)
+    r.expire(rl, 2 * 86400)
+    if n > PER_DAY:
+        r.decr(rl)
+        raise Refused("limit")
+    sha = hashlib.sha256(data).hexdigest()
+    pid = int(r.incr("proof:seq"))
+    if not r.hsetnx("proof:sha", sha, pid):
+        r.decr(rl)
+        raise Refused("dup")
+    try:
+        photo = save_jpeg(data, f"proofs/{uuid.uuid4().hex}.jpg")
+    except Exception:
+        r.hdel("proof:sha", sha)
+        r.decr(rl)
+        raise Refused("bad")
+    similar = next((p["id"] for p in all_proofs() if p.get("dhash")
+                    and bin(int(p["dhash"], 16) ^ int(dh, 16)).count("1") <= SIMILAR), 0)
+    now = int(time.time())
+    r.hset(f"proof:{pid}", mapping={
+        "tg": user.tg_id or 0, "uid": user.id, "name": user.fullname or "", "points": POINTS,
+        "note": (note or "").strip()[:300], "photo": photo, "dhash": dh, "similar": similar, "status": "new", "created": now,
+    })
+    r.zadd("proof:all", {pid: now})
+    r.zadd(f"proof:user:{user.id}", {pid: now})
+    return get(pid)
+
+
+def decide(pid: int, approve: bool, by_tg: int = 0) -> tuple[dict | None, bool]:
+    """Решение основателя. → (скриншот, True если решили сейчас). Решение одно: второй основатель и двойной клик баллы не удвоят."""
+    from .models import TGUser
+    r = _r()
+    p = get(pid)
+    if not p or p["status"] != "new" or not r.hsetnx(f"proof:{pid}", "decided", 1):
+        return get(pid), False
+    if approve:
+        try:
+            TGUser.objects.filter(id=p["uid"]).update(balance=F("balance") + p["points"])
+        except Exception:
+            r.hdel(f"proof:{pid}", "decided")     # база не ответила — решение можно принять ещё раз
+            raise
+    r.hset(f"proof:{pid}", mapping={"status": "approved" if approve else "rejected", "handled_by": by_tg or 0})
+    return get(pid), True
+
+
+def author_text(p: dict, lang: str = "uz") -> str:
+    """Что написать автору после решения ."""
+    from tgbot.i18n import t
+    from .models import TGUser
+    if p["status"] == "approved":
+        bal = TGUser.objects.filter(id=p["uid"]).values_list("balance", flat=True).first() or 0
+        return t("proof_n_approved", lang, id=p["id"], pts=p["points"], balance=bal)
+    return t("proof_n_rejected", lang, id=p["id"])
+
+
+def card_text(p: dict, lang: str = "uz", username: str = "") -> str:
+    """Подпись к скриншоту для основателя."""
+    from tgbot.i18n import t
+    name = escape(p.get("name") or "—")
+    who = (f'<a href="tg://user?id={p["tg"]}">{name}</a>' if p["tg"] else name) + (f" @{escape(username)}" if username else "")
+    text = t("proof_card", lang, id=p["id"], who=who, pts=p["points"])
+    if p.get("note"):
+        text += f"\n✍️ {escape(p['note'])}"
+    if p["similar"]:
+        text += "\n" + t("proof_similar", lang, id=p["similar"])
+    return text
+
+
+def summary(uid: int) -> dict | None:
+    """Для главной Mini App: сколько баллов уже получено и сколько на проверке. None — выключено, карточки нет."""
+    if not ON:
+        return None
+    try:
+        mine = of_user(uid, 200)
+    except Exception:
+        return {"earned": 0, "pending": 0, "max": POINTS}
+    return {"earned": sum(p["points"] for p in mine if p["status"] == "approved"),
+            "pending": sum(1 for p in mine if p["status"] == "new"), "max": POINTS}
+
+
+def payload(p: dict) -> dict:
+    return {"id": p["id"], "points": p["points"], "status": p["status"], "created": p["created"], "photo": photo_url(p["photo"], 240)}

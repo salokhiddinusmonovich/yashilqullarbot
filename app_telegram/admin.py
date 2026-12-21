@@ -111,6 +111,7 @@ class ProjectParticipationAdmin(ExportMixin, admin.ModelAdmin):
             path('certificate/', self.admin_site.admin_view(self.certificate_view), name='app_telegram_projectparticipation_certificate'),
             path('assistant/', self.admin_site.admin_view(self.assistant_view), name='app_telegram_projectparticipation_assistant'),
             path('spots/', self.admin_site.admin_view(self.spots_view), name='app_telegram_projectparticipation_spots'),
+            path('proofs/', self.admin_site.admin_view(self.proofs_view), name='app_telegram_projectparticipation_proofs'),
         ] + super().get_urls()
 
     def certificate_view(self, request):
@@ -283,6 +284,30 @@ class ProjectParticipationAdmin(ExportMixin, admin.ModelAdmin):
                                     "img": r["pics"][0]["s"] if r["pics"] else ""} for r in rows]),
         }
         return TemplateResponse(request, "admin/yq_spots.html", ctx)
+
+    def proofs_view(self, request):
+        """📸 Скриншоты волонтёров — только просмотр: одобряет основатель в боте (кто вошёл в админку, мы как TGUser не знаем)."""
+        from datetime import datetime, timezone as dt_tz
+        from django.core.exceptions import PermissionDenied
+        from django.template.response import TemplateResponse
+        from django.utils.translation import get_language
+        from tgbot.i18n import t as bt
+        from . import proofs as PF
+
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        lang = (get_language() or "ru")[:2]
+        lang = lang if lang in ("uz", "ru", "en") else "ru"
+        st = request.GET.get("st")
+        st = st if st in PF.STATUSES else "new"
+        items = PF.all_proofs()
+        rows = [{**p, "small": PF.photo_url(p["photo"], 500), "full": PF.photo_url(p["photo"]),
+                 "date": timezone.localtime(datetime.fromtimestamp(p["created"], tz=dt_tz.utc))}
+                for p in items if p["status"] == st][:100]
+        return TemplateResponse(request, "admin/yq_proofs.html", {
+            **self.admin_site.each_context(request), "title": trn("proofs_title"), "opts": self.model._meta, "rows": rows, "st": st,
+            "tabs": [(k, bt(f"proof_st_{k}", lang), sum(1 for p in items if p["status"] == k)) for k in PF.STATUSES],
+        })
 
     def assistant_view(self, request):
         """🤖 Что знает ИИ-помощник: свои заметки (media/assistant/extra.txt) + то, что берётся из базы."""
