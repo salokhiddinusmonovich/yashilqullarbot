@@ -39,10 +39,11 @@ async def member_status(bot, chat_id: int, tg_id: int) -> bool | None:
     return None
 
 
-async def is_admin(bot, chat_id: int) -> bool:
+async def is_inside(bot, chat_id: int) -> bool:
+    """Бот в группе (админ не обязателен: getChatMember работает и у обычного участника)."""
     try:
         me = await bot.get_me()
-        return (await bot.get_chat_member(chat_id, me.id)).status in ("administrator", "creator")
+        return inside(await bot.get_chat_member(chat_id, me.id))
     except Exception as e:
         log.warning("bot status in %s: %s", chat_id, e)
         return False
@@ -94,10 +95,10 @@ async def check_photos(bot, tg_ids) -> int:
 
 
 async def sync_group(bot, chat_id: int) -> dict | None:
-    """Полная сверка группы. None — бот не админ, список не меняли."""
+    """Полная сверка группы. None — бота нет в группе, список не меняли."""
     from app_telegram import team_groups as TG
     async with _locks.setdefault(chat_id, asyncio.Lock()):
-        if not await is_admin(bot, chat_id):
+        if not await is_inside(bot, chat_id):
             return None
         for tg in await _registered():
             st = await member_status(bot, chat_id, tg)

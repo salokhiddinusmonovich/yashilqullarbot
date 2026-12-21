@@ -61,14 +61,9 @@ async def bot_moved(upd: types.ChatMemberUpdated):
     if not await _founder(who):
         return
     if linked:
-        if now == "administrator" and upd.old_chat_member.status != "administrator":
-            asyncio.create_task(_sync_and_tell(upd.bot, who, upd.chat.id, lang))
-        return
-    if now == "administrator" or upd.old_chat_member.status in ("left", "kicked"):
-        text = t("team_ask", lang, title=title)
-        if now != "administrator":
-            text += "\n\n" + t("team_need_admin", lang)
-        await _say(upd.bot, who, text, _section_kb(upd.chat.id, lang))
+        return                            # уже подключена: дали/сняли админа — ничего не меняется
+    if now in ("administrator", "member", "restricted") and upd.old_chat_member.status in ("left", "kicked"):
+        await _say(upd.bot, who, t("team_ask", lang, title=title), _section_kb(upd.chat.id, lang))
 
 
 async def person_moved(upd: types.ChatMemberUpdated):
@@ -83,6 +78,22 @@ async def person_moved(upd: types.ChatMemberUpdated):
     await sync_to_async(TG.set_member)(upd.chat.id, m.user.id, here)
     if here:
         asyncio.create_task(TS.check_photos(upd.bot, [m.user.id]))
+
+
+async def people_service(message: types.Message):
+    """Бот — обычный участник: chat_member не приходит, но приходят служебные «вступил / вышел»."""
+    from app_telegram import team_groups as TG
+    if message.chat.id not in await sync_to_async(TG.groups)():
+        return
+    if message.left_chat_member:
+        if not message.left_chat_member.is_bot:
+            await sync_to_async(TG.set_member)(message.chat.id, message.left_chat_member.id, False)
+        return
+    new = [u.id for u in message.new_chat_members or [] if not u.is_bot]
+    for tg in new:
+        await sync_to_async(TG.set_member)(message.chat.id, tg, True)
+    if new:
+        asyncio.create_task(TS.check_photos(message.bot, new))
 
 
 async def group_migrated(message: types.Message):
@@ -252,6 +263,8 @@ def register_team_groups(dp: Dispatcher):
     """До register_group_chat: тот забирает все сообщения групп."""
     dp.register_my_chat_member_handler(bot_moved)
     dp.register_chat_member_handler(person_moved)
+    dp.register_message_handler(people_service, content_types=[types.ContentType.NEW_CHAT_MEMBERS, types.ContentType.LEFT_CHAT_MEMBER],
+                                chat_type=[types.ChatType.GROUP, types.ChatType.SUPERGROUP], state="*")
     dp.register_message_handler(group_migrated, content_types=[types.ContentType.MIGRATE_TO_CHAT_ID], state="*")
     dp.register_message_handler(status, commands=["jamoa", "team"], chat_type=types.ChatType.PRIVATE, state="*")
     dp.register_callback_query_handler(pick_section, lambda c: c.data.startswith("tgl:"), state="*")

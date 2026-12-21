@@ -97,11 +97,11 @@ def site(key="coordinator"):
 INSIDE[1] = "creator"
 say(1, "/jamoa"); check("birorta" in OUT[0][1], "/jamoa без групп — как подключить")
 botm(2, "left", "member"); check(not OUT, "добавил не основатель — бот молчит")
-botm(1, "left", "member"); check(OUT[0][0] == 1 and "&lt;1&gt;" in OUT[0][1] and "admin" in OUT[0][1] and len(cbs(OUT[0][2])) == 4, "добавил основатель — вопрос «какая команда» и просьба дать админа")
+botm(1, "left", "member"); check(OUT[0][0] == 1 and "&lt;1&gt;" in OUT[0][1] and "admin" not in OUT[0][1] and len(cbs(OUT[0][2])) == 4, "добавил основатель — вопрос «какая команда», админ не нужен")
 cb(2, f"tgl:coordinator:{GID}"); check(not TG.groups() and "asoschi" in ALERTS[0], "раздел выбирает только основатель")
-BOT_ADMIN["v"] = False; cb(1, f"tgl:coordinator:{GID}"); check("admin emasman" in OUT[-1][1] and not site(), "бот не админ — просит права, список пуст")
-BOT_ADMIN["v"] = True; botm(1, "member", "administrator")
-check("ro'yxatdan o'tgan: 6" in OUT[-1][1] and "Saytda: 2" in OUT[-1][1] and cbs(OUT[-1][2]) == ["tgr"], "дали админа → сверка сама, отчёт с числами")
+BOT_ADMIN["v"] = False; cb(1, f"tgl:coordinator:{GID}")
+check("ro'yxatdan o'tgan: 6" in OUT[-1][1] and "Saytda: 2" in OUT[-1][1] and cbs(OUT[-1][2]) == ["tgr"], "выбрал раздел → сверка сразу, бот обычный участник (без админа), отчёт с числами")
+botm(1, "member", "administrator"); check(not OUT, "потом дали админа — повторно не спрашивает")
 s = site(); check(set(s) == {"Aziza Karimova", "Malika"}, "на сайте только с хорошим фото; основатель и оргкоманда не дублируются")
 check(set(s["Malika"]) == {"id", "fullname", "photo", "region"} and "team_groups/14_" in s["Malika"]["photo"], "плохое фото в анкете → взяли из профиля Telegram; лишних данных в API нет")
 check(not site("brand_face") and len(Client().get("/team/groups/").json()["sections"]) == 3, "остальные разделы пустые, но есть")
@@ -109,6 +109,9 @@ check(not site("brand_face") and len(Client().get("/team/groups/").json()["secti
 # ── вход и выход ──
 moved(13, 13, "left", "member"); check("Chet" in site(), "вступил → сразу на сайте")
 moved(13, 13, "member", "left"); check("Chet" not in site(), "вышел → пропал")
+svc = lambda **k: go(message={"message_id": 2, "date": 0, "chat": chat, "from": {"id": 13, "is_bot": False, "first_name": "x"}, **k})
+svc(new_chat_members=[{"id": 13, "is_bot": False, "first_name": "Chet"}]); check("Chet" in site(), "бот без админа: служебное «вступил» → на сайте")
+svc(left_chat_member={"id": 13, "is_bot": False, "first_name": "Chet"}); check("Chet" not in site(), "служебное «вышел» → пропал")
 moved(99, 99, "left", "member"); user(99, "Keyin", GREEN); asyncio.run(TS.check_photos(bot, TG.all_members())); check("Keyin" in site(), "сначала вступил, потом зарегистрировался → появился")
 INSIDE[10] = "error"; INSIDE[99] = "left"; asyncio.run(TS.sync_group(bot, GID)); check("Aziza Karimova" in site() and "Keyin" not in site(), "сверка: сбой Telegram никого не убирает, вышедшего — убирает")
 
