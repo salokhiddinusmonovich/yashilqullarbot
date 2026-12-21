@@ -845,7 +845,34 @@ def dashboard_context():
         r['name'] = region_names.get(r['region'], r['region'])
         r['pct'] = round(100 * r['n'] / top)
 
+    # график регистраций: последние 30 дней по дням
+    from django.db.models.functions import TruncDate, ExtractMonth
+    start = today - timedelta(days=29)
+    per_day = dict(TGUser.objects.filter(created__date__gte=start).annotate(d=TruncDate('created'))
+                   .values('d').annotate(n=Count('id')).values_list('d', 'n'))
+    days = [{"d": start + timedelta(days=i), "n": per_day.get(start + timedelta(days=i), 0)} for i in range(30)]
+    dmax = max([x["n"] for x in days] + [1])
+    for x in days:
+        x["h"] = round(100 * x["n"] / dmax)
+    # кто пришёл на мероприятия: по месяцам текущего года
+    per_month = dict(ProjectParticipation.objects.filter(status='attended', project__date__year=today.year)
+                     .annotate(m=ExtractMonth('project__date')).values('m').annotate(n=Count('id')).values_list('m', 'n'))
+    months = [{"m": m, "d": today.replace(month=m, day=1), "n": per_month.get(m, 0)} for m in range(1, today.month + 1)]
+    mmax = max([x["n"] for x in months] + [1])
+    for x in months:
+        x["h"] = round(100 * x["n"] / mmax)
+    # что ждёт действий
+    try:
+        from . import proofs
+        proofs_new = len(proofs.all_proofs("new"))
+    except Exception:
+        proofs_new = 0
+    nogroup = sum(1 for p in upcoming if not p.chat_link and p.date >= now)
+
     data = {
+        "yq_days": days, "yq_days_total": sum(x["n"] for x in days),
+        "yq_months": months, "yq_months_total": sum(x["n"] for x in months),
+        "yq_todo": {"proofs": proofs_new, "nogroup": nogroup},
         "yq_stats": {
             "users": TGUser.objects.count(),
             "new_today": TGUser.objects.filter(created__date=today).count(),
