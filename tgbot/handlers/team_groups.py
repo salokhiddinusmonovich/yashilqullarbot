@@ -24,6 +24,12 @@ REVIEW = 8          # спорных фото за один раз
 
 
 @sync_to_async
+def _founders() -> list:
+    from app_telegram.models import TGUser
+    return list(TGUser.objects.filter(role=TGUser.Role.FOUNDER, tg_id__isnull=False).values_list("tg_id", flat=True))
+
+
+@sync_to_async
 def _founder(tg: int) -> bool:
     from app_telegram.models import TGUser
     return TGUser.objects.filter(tg_id=tg, role=TGUser.Role.FOUNDER).exists()
@@ -58,12 +64,16 @@ async def bot_moved(upd: types.ChatMemberUpdated):
             if await _founder(who):
                 await _say(upd.bot, who, t("team_off", lang, title=title))
         return
-    if not await _founder(who):
+    founder = await _founder(who)
+    # добавил не основатель (например, админ-аккаунт проекта) — спрашиваем основателей, но только про группы Yashil Qo'llar
+    if not founder and "yashil" not in (upd.chat.title or "").lower():
         return
     if linked:
         return                            # уже подключена: дали/сняли админа — ничего не меняется
     if now in ("administrator", "member", "restricted") and upd.old_chat_member.status in ("left", "kicked"):
-        await _say(upd.bot, who, t("team_ask", lang, title=title), _section_kb(upd.chat.id, lang))
+        for tg in ([who] if founder else await _founders()):
+            tl = lang if tg == who else await lang_of(tg) or "uz"
+            await _say(upd.bot, tg, t("team_ask", tl, title=title), _section_kb(upd.chat.id, tl))
 
 
 async def person_moved(upd: types.ChatMemberUpdated):

@@ -96,7 +96,10 @@ def site(key="coordinator"):
 # ── подключение ──
 INSIDE[1] = "creator"
 say(1, "/jamoa"); check("birorta" in OUT[0][1], "/jamoa без групп — как подключить")
-botm(2, "left", "member"); check(not OUT, "добавил не основатель — бот молчит")
+chat["title"] = "Boshqa guruh"; botm(2, "left", "member"); check(not OUT, "не основатель добавил в чужую группу — бот молчит")
+chat["title"] = "Yashil Qo'llar - Andijon Koordinatorlar"; botm(2, "left", "member")
+check([o[0] for o in OUT] == [1] and len(cbs(OUT[0][2])) == 4, "админ-аккаунт добавил в группу Yashil Qo'llar — вопрос уходит основателю")
+botm(2, "member", "left"); chat["title"] = "Koord <1>"
 botm(1, "left", "member"); check(OUT[0][0] == 1 and "&lt;1&gt;" in OUT[0][1] and "admin" not in OUT[0][1] and len(cbs(OUT[0][2])) == 4, "добавил основатель — вопрос «какая команда», админ не нужен")
 cb(2, f"tgl:coordinator:{GID}"); check(not TG.groups() and "asoschi" in ALERTS[0], "раздел выбирает только основатель")
 BOT_ADMIN["v"] = False; cb(1, f"tgl:coordinator:{GID}")
