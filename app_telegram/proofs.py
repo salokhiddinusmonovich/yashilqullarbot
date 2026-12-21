@@ -215,3 +215,23 @@ def summary(uid: int) -> dict | None:
 
 def payload(p: dict) -> dict:
     return {"id": p["id"], "points": p["points"], "status": p["status"], "created": p["created"], "photo": photo_url(p["photo"], 240)}
+
+
+def month_top(limit: int = 10, today=None) -> dict:
+    """🏅 Волонтёр месяца: кто больше всех заработал на одобренных скриншотах с 1-го числа (по времени отправки).
+    {month: "2026-12", items: [{uid, points, count}]} — лучшие первыми, при равенстве — кто раньше набрал."""
+    from datetime import datetime, time as dtime
+    day = today or timezone.localdate()
+    start = timezone.make_aware(datetime.combine(day.replace(day=1), dtime.min)).timestamp()
+    r = _r()
+    ids = [int(x) for x in r.zrangebyscore("proof:all", start, "+inf")]
+    pipe = r.pipeline()
+    for pid in ids:
+        pipe.hgetall(f"proof:{pid}")
+    agg = {}
+    for p in map(_decode, ids, pipe.execute()):
+        if p and p["status"] == "approved" and p["uid"]:
+            a = agg.setdefault(p["uid"], {"uid": p["uid"], "points": 0, "count": 0, "last": 0})
+            a["points"] += p["points"]; a["count"] += 1; a["last"] = max(a["last"], p["created"])
+    items = sorted(agg.values(), key=lambda a: (-a["points"], a["last"]))[:limit]
+    return {"month": day.strftime("%Y-%m"), "items": [{k: a[k] for k in ("uid", "points", "count")} for a in items]}

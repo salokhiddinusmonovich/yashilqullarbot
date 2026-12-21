@@ -253,6 +253,33 @@ class WebAppLoginView(views.APIView):
         })
 
 
+class MonthVolunteersView(views.APIView):
+    """
+    GET /volunteers/month/ — 🏅 волонтёры месяца для сайта (без входа): кто больше всех получил баллов
+    за одобренные скриншоты с 1-го числа. { month: "2026-12", items: [ {id, fullname, photo, region_label, points, count} ] }.
+    Только публичные поля, кэш 5 минут.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        lang = request.headers.get("Accept-Language", "uz")[:2]
+        lang = lang if lang in ("uz", "ru", "en") else "uz"
+        key = f"month_vol:{lang}"
+        data = cache.get(key)
+        if data is None:
+            top = proofs.month_top(10) if proofs.ON else {"month": timezone.localdate().strftime("%Y-%m"), "items": []}
+            users = {u.id: u for u in TGUser.objects.filter(id__in=[i["uid"] for i in top["items"]])}
+            data = {"month": top["month"], "items": [
+                {"id": u.id, "fullname": u.fullname, "photo": _abs(request, thumb_url(u.photo, 160)),
+                 "region_label": region_label(u.region, lang) if u.region else None, "points": i["points"], "count": i["count"]}
+                for i in top["items"] if (u := users.get(i["uid"]))]}
+            cache.set(key, data, 300)
+        resp = Response(data)
+        resp["Cache-Control"] = "public, max-age=300"
+        return resp
+
+
 class PublicStatsView(views.APIView):
     """
     GET /stats/ — реальные цифры проекта для сайта (без входа):
