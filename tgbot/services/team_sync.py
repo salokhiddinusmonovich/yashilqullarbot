@@ -15,6 +15,7 @@ IN = ("creator", "administrator", "member")
 PAUSE = 0.05                 # ~20 запросов в секунду: лимит Telegram — 30
 NIGHT = 4                    # полная сверка групп — в 4 утра
 _locks: dict = {}
+_global = asyncio.Semaphore(2)
 
 
 def inside(m) -> bool:
@@ -50,9 +51,18 @@ async def is_inside(bot, chat_id: int) -> bool:
 
 
 @sync_to_async
-def _registered() -> list:
+def _registered(chat_id: int | None = None) -> list:
+    """Кого проверять, самых вероятных первыми: кто уже был в этой группе, команда (не волонтёры), потом новые регистрации.
+    Так люди появляются на сайте за секунды, а не после полного прохода по тысячам пользователей."""
+    from django.db.models import Case, IntegerField, Value, When
+    from app_telegram import team_groups as TG
     from app_telegram.models import TGUser
-    return list(TGUser.objects.filter(tg_id__isnull=False).values_list("tg_id", flat=True))
+    known = TG.members(chat_id) if chat_id else set()
+    qs = (TGUser.objects.filter(tg_id__isnull=False)
+          .annotate(k=Case(When(tg_id__in=list(known), then=Value(0)), When(role=TGUser.Role.VOLUNTEER, then=Value(2)),
+                           default=Value(1), output_field=IntegerField()))
+          .order_by("k", "-id"))
+    return list(qs.values_list("tg_id", flat=True))
 
 
 async def _telegram_photo(bot, tg_id: int) -> str:
@@ -100,11 +110,22 @@ async def sync_group(bot, chat_id: int) -> dict | None:
     async with _locks.setdefault(chat_id, asyncio.Lock()):
         if not await is_inside(bot, chat_id):
             return None
-        for tg in await _registered():
-            st = await member_status(bot, chat_id, tg)
-            if st is not None:
-                await sync_to_async(TG.set_member)(chat_id, tg, st)
-            await asyncio.sleep(PAUSE)
+        try:
+            humans = await bot.get_chat_member_count(chat_id) - 1          # минус сам бот
+        except Exception:
+            humans = None
+        found = 0
+        async with _global:                  # группы по очереди: вместе они упёрлись бы в лимит Telegram
+            for tg in await _registered(chat_id):
+                st = await member_status(bot, chat_id, tg)
+                if st is not None:
+                    await sync_to_async(TG.set_member)(chat_id, tg, st)
+                if st:
+                    found += 1
+                    await check_photos(bot, [tg])          # сразу на сайт, не ждём конца проверки
+                    if humans is not None and found >= humans:
+                        break                              # все участники группы уже найдены
+                await asyncio.sleep(PAUSE)
         if chat_id not in await sync_to_async(TG.groups)():
             await sync_to_async(TG.unlink)(chat_id)       # пока сверяли, группу отключили
             return None
