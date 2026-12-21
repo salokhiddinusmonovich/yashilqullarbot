@@ -4,6 +4,7 @@
     docker compose exec web python manage.py import_plogging            # добавить
     docker compose exec web python manage.py import_plogging --dry-run  # только показать
     docker compose exec web python manage.py import_plogging --undo     # убрать добавленные этой командой
+    docker compose exec web python manage.py import_plogging --refresh yangi-yil-2026-12-20   # заменить фото поста на те, что лежат рядом
 
 Тексты и фото лежат рядом: app_telegram/blog_seed/. Повторный запуск безопасен: пост с таким slug
 уже есть → не трогаем (правки из админки не затираются). Схему БД не меняет.
@@ -12,8 +13,9 @@ import json
 from datetime import datetime, time
 from pathlib import Path
 
+from django.conf import settings
 from django.core.files import File
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
@@ -35,12 +37,15 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--dry-run", action="store_true", help="ничего не менять, только показать")
+        parser.add_argument("--refresh", metavar="SLUG", help="заменить фото этого поста на фото из blog_seed (тексты не трогает)")
         parser.add_argument("--undo", action="store_true", help="удалить посты, добавленные этой командой")
 
-    def handle(self, *args, dry_run=False, undo=False, **options):
+    def handle(self, *args, dry_run=False, undo=False, refresh=None, **options):
         posts = json.loads((SEED / "posts.json").read_text(encoding="utf-8"))
         if undo:
             return self.undo(posts, dry_run)
+        if refresh:
+            return self.refresh(posts, refresh, dry_run)
         have = set(Article.objects.filter(slug__in=[p["slug"] for p in posts]).values_list("slug", flat=True))
         added = photos = 0
         for p in posts:
@@ -74,6 +79,34 @@ class Command(BaseCommand):
         # created_at = auto_now_add, поэтому дату мероприятия ставим отдельным запросом
         day = datetime.combine(datetime.strptime(p["date"], "%Y-%m-%d"), time(12))
         Article.objects.filter(pk=a.pk).update(created_at=timezone.make_aware(day))
+
+    def refresh(self, posts, slug, dry_run):
+        p = next((p for p in posts if p["slug"] == slug), None)
+        a = Article.objects.filter(slug=slug).first()
+        if not p or not a:
+            raise CommandError(f"Поста {slug} нет " + ("на сайте" if p else "в blog_seed"))
+        old = [a.cover_image.name, *a.gallery_images.values_list("image", flat=True)]
+        have = {Path(n).name for n in old}
+        gone, new = have - set(p["photos"]), [n for n in p["photos"] if n not in have]
+        self.stdout.write(f"{slug}: было {len(old)}, станет {len(p['photos'])} (уходит {len(gone)}, новых {len(new)})")
+        if dry_run or not (gone or new):
+            return
+        cover, *rest = p["photos"]
+        with transaction.atomic():
+            a.gallery_images.all().delete()
+            with open(SEED / "photos" / cover, "rb") as f:
+                a.cover_image.save(cover, File(f), save=False)
+            a.save(update_fields=["cover_image"])
+            for n, name in enumerate(rest, 1):
+                with open(SEED / "photos" / name, "rb") as f:
+                    ArticleImage(article=a, order=n).image.save(name, File(f), save=True)
+        for name in old:                 # старые файлы и их уменьшенные копии — только когда новые уже на месте
+            a.cover_image.storage.delete(name)
+            for thumb in (Path(settings.MEDIA_ROOT) / "thumbs").glob(f"*/{Path(name).with_suffix('.jpg')}"):
+                thumb.unlink()
+        for img in [a.cover_image, *(g.image for g in a.gallery_images.all())]:
+            thumb_url(img)
+        self.stdout.write(self.style.SUCCESS("Готово"))
 
     def tag(self, slug):
         tag = Tag.objects.filter(slug=slug).first()

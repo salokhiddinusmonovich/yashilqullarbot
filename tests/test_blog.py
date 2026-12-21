@@ -7,6 +7,7 @@ from io import StringIO
 from pathlib import Path
 from django.conf import settings; settings.ALLOWED_HOSTS = ["*"]; settings.MEDIA_ROOT = tempfile.mkdtemp()
 from django.contrib.auth.models import User
+from django.core.files import File
 from django.core.management import call_command
 from django.test import Client
 from django.utils import timezone
@@ -50,6 +51,14 @@ check(c.get("/admin/app_telegram/comment/").status_code == 404, "страниц�
 lst = c.get("/admin/app_telegram/article/"); frm = c.get(f"/admin/app_telegram/article/{a.id}/change/").content.decode()
 check(lst.status_code == 200 and "thumbs/400/blog/covers" in lst.content.decode() and "likes_count" not in frm and 'name="title_ru"' in frm, "блог в админке: обложки, языки, без лайков")
 check("likes_count" not in c.get(f"/admin/app_telegram/ecoproject/{ev.id}/change/").content.decode(), "у мероприятия тоже нет лайков")
+# --refresh: пост собран из других фото -> остаются только те, что лежат рядом; тексты и дата целы
+ny = Article.objects.get(slug="yangi-yil-2026-12-20"); want = next(p for p in seed if p["slug"] == ny.slug)["photos"]
+extra = ArticleImage.objects.create(article=ny, order=99); extra.image.save("yangi-yil-2026-12-20-n57.webp", File(open(Path(ny.cover_image.path), "rb"))); gone = Path(extra.image.path)
+ny.title_ru = "Своё"; ny.save(); when, n_all = ny.created_at, Article.objects.count()
+run("--refresh", ny.slug); ny.refresh_from_db()
+now_ = [ny.cover_image, *(g.image for g in ny.gallery_images.all())]
+check([Path(x.name).stem.split("_")[0] for x in now_] == [Path(n).stem for n in want] and not gone.exists() and all(Path(x.path).exists() for x in now_), "--refresh: в посте ровно новые фото, старых файлов нет")
+check((ny.title_ru, ny.created_at, Article.objects.count()) == ("Своё", when, n_all), "--refresh не трогает тексты, дату и другие посты")
 f = [Path(a.cover_image.path)] + [Path(g.image.path) for g in a.gallery_images.all()] + [Path(x.video.path) for x in vid]; run("--undo")
 check(list(Article.objects.all()) == [mine] and not any(p.exists() for p in f), "--undo убирает только импортированное, вместе с файлами")
 print(f"OK: {ok} проверок")
