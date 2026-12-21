@@ -2,7 +2,7 @@ from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 from .api import (
     TelegramLoginView, LogoutView, ProfileView,
-    TeamListView, ArticleViewSet,
+    TeamListView, TeamGroupsView, ArticleViewSet,
     CreateLoginTokenView, LoginTokenStatusView,
     RegisterView, PasswordLoginView, GoogleLoginView,  # НОВОЕ
 )
@@ -60,6 +60,7 @@ urlpatterns = [
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('me/', ProfileView.as_view(), name='profile'),
     path('team/', TeamListView.as_view(), name='team-list'),
+    path('team/groups/', TeamGroupsView.as_view(), name='team-groups'),
 
     path('blog/', ArticleViewSet.as_view({'get': 'list'}), name='blog-list'),
     path('blog/<slug:slug>/', ArticleViewSet.as_view({'get': 'retrieve'}), name='blog-detail'),

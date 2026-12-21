@@ -1,0 +1,260 @@
+"""
+👥 Группы команды → раздел «Команда» на сайте. Управляет только основатель.
+
+Добавил бота в группу → бот спрашивает в личке, какой это раздел → сверяет участников → люди на сайте.
+/jamoa — что подключено, обновить, решить по спорным фото. /jamoa @username — показать или скрыть человека.
+"""
+import asyncio
+import logging
+from html import escape
+from io import BytesIO
+from pathlib import Path
+
+from aiogram import Dispatcher, types
+from aiogram.types import InlineKeyboardButton as Btn, InlineKeyboardMarkup, InputFile
+from aiogram.utils import exceptions
+from asgiref.sync import sync_to_async
+
+from tgbot.i18n import t
+from tgbot.services import team_sync as TS
+from tgbot.services.lang import lang_of
+
+log = logging.getLogger(__name__)
+REVIEW = 8          # спорных фото за один раз
+
+
+@sync_to_async
+def _founder(tg: int) -> bool:
+    from app_telegram.models import TGUser
+    return TGUser.objects.filter(tg_id=tg, role=TGUser.Role.FOUNDER).exists()
+
+
+def _section_kb(chat_id: int, lang: str) -> InlineKeyboardMarkup:
+    from app_telegram.team_groups import SECTIONS
+    kb = InlineKeyboardMarkup(row_width=1)
+    for s in SECTIONS:
+        kb.add(Btn(t(f"team_{s}", lang), callback_data=f"tgl:{s}:{chat_id}"))
+    return kb.add(Btn(t("team_none", lang), callback_data=f"tgl:none:{chat_id}"))
+
+
+async def _say(bot, tg: int, text: str, kb=None):
+    try:
+        await bot.send_message(tg, text, reply_markup=kb)
+    except exceptions.TelegramAPIError as e:
+        log.warning("team message to %s: %s", tg, e)
+
+
+async def bot_moved(upd: types.ChatMemberUpdated):
+    """Бота добавили в группу, сделали админом или убрали."""
+    from app_telegram import team_groups as TG
+    if upd.chat.type not in ("group", "supergroup"):
+        return
+    who, lang = upd.from_user.id, await lang_of(upd.from_user.id) or "uz"
+    now, title = upd.new_chat_member.status, escape(upd.chat.title or "—")
+    linked = (await sync_to_async(TG.groups)()).get(upd.chat.id)
+    if now in ("left", "kicked"):
+        if linked:
+            await sync_to_async(TG.unlink)(upd.chat.id)
+            if await _founder(who):
+                await _say(upd.bot, who, t("team_off", lang, title=title))
+        return
+    if not await _founder(who):
+        return
+    if linked:
+        if now == "administrator" and upd.old_chat_member.status != "administrator":
+            asyncio.create_task(_sync_and_tell(upd.bot, who, upd.chat.id, lang))
+        return
+    if now == "administrator" or upd.old_chat_member.status in ("left", "kicked"):
+        text = t("team_ask", lang, title=title)
+        if now != "administrator":
+            text += "\n\n" + t("team_need_admin", lang)
+        await _say(upd.bot, who, text, _section_kb(upd.chat.id, lang))
+
+
+async def person_moved(upd: types.ChatMemberUpdated):
+    """Кто-то вошёл в группу команды или вышел."""
+    from app_telegram import team_groups as TG
+    if upd.chat.id not in await sync_to_async(TG.groups)():
+        return
+    m = upd.new_chat_member
+    if m.user.is_bot:
+        return
+    here = TS.inside(m)
+    await sync_to_async(TG.set_member)(upd.chat.id, m.user.id, here)
+    if here:
+        asyncio.create_task(TS.check_photos(upd.bot, [m.user.id]))
+
+
+async def group_migrated(message: types.Message):
+    from app_telegram import team_groups as TG
+    await sync_to_async(TG.migrate)(message.chat.id, message.migrate_to_chat_id)
+
+
+async def _sync_and_tell(bot, tg: int, chat_id: int, lang: str):
+    from app_telegram import team_groups as TG
+    g = (await sync_to_async(TG.groups)()).get(chat_id)
+    if not g:
+        return
+    title = escape(g["title"])
+    try:
+        res = await TS.sync_group(bot, chat_id)
+    except Exception:
+        log.exception("team sync")
+        await _say(bot, tg, t("team_fail", lang, title=title))
+        return
+    if res is None:
+        await _say(bot, tg, t("team_not_admin", lang, title=title))
+        return
+    shown = {u.tg_id for _, people in await sync_to_async(TG.sections)() for u, _ in people}
+    ids = await sync_to_async(TG.members)(chat_id)
+    wait = [u for u, _ in await sync_to_async(TG.waiting)() if u.tg_id in ids]
+    kb = InlineKeyboardMarkup().add(Btn(t("team_review", lang, n=len(wait)), callback_data="tgr")) if wait else None
+    await _say(bot, tg, t("team_done", lang, title=title, section=t(f"team_{g['section']}", lang), total=res["total"],
+                          reg=res["registered"], site=len(ids & shown), wait=len(wait)), kb)
+
+
+async def pick_section(call: types.CallbackQuery):
+    from app_telegram import team_groups as TG
+    _, section, chat = call.data.split(":")
+    chat_id, lang = int(chat), await lang_of(call.from_user.id) or "uz"
+    if not await _founder(call.from_user.id):
+        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        return
+    if section == "none":
+        await sync_to_async(TG.unlink)(chat_id)
+        text = t("team_ignored", lang)
+    else:
+        try:
+            title = (await call.bot.get_chat(chat_id)).title or "—"
+        except exceptions.TelegramAPIError:
+            await call.answer(t("team_gone", lang), show_alert=True)
+            return
+        await sync_to_async(TG.link)(chat_id, title, section)
+        text = t("team_start", lang, title=escape(title), section=t(f"team_{section}", lang))
+        asyncio.create_task(_sync_and_tell(call.bot, call.from_user.id, chat_id, lang))
+    await call.answer()
+    try:
+        await call.message.edit_text(text)
+    except exceptions.TelegramAPIError:
+        pass
+
+
+async def status(message: types.Message):
+    from app_telegram import team_groups as TG
+    from app_telegram.models import TGUser
+    if not await _founder(message.from_user.id):
+        await message.answer(t("proof_m_denied"))
+        return
+    lang, name = await lang_of(message.from_user.id) or "uz", (message.get_args() or "").strip().lstrip("@")
+    if name:
+        user = await sync_to_async(lambda: TGUser.objects.filter(username__iexact=name, tg_id__isnull=False).first())()
+        if not user:
+            await message.answer(t("team_unknown", lang))
+            return
+        await _card(message.bot, message.from_user.id, user, "", lang)
+        return
+    gs = await sync_to_async(TG.groups)()
+    if not gs:
+        await message.answer(t("team_howto", lang))
+        return
+    count = {k: len(p) for k, p in await sync_to_async(TG.sections)()}
+    lines = [t("team_status", lang)]
+    for s in TG.SECTIONS:
+        names = ", ".join(escape(g["title"]) for g in gs.values() if g["section"] == s) or "—"
+        lines.append(f"<b>{t(f'team_{s}', lang)}</b>: {count[s]}\n{names}")
+    wait = len(await sync_to_async(TG.waiting)())
+    kb = InlineKeyboardMarkup(row_width=1).add(Btn(t("team_refresh", lang), callback_data="tgs"))
+    if wait:
+        kb.add(Btn(t("team_review", lang, n=wait), callback_data="tgr"))
+    await message.answer("\n\n".join(lines) + "\n\n" + t("team_tip", lang), reply_markup=kb)
+
+
+async def refresh(call: types.CallbackQuery):
+    from app_telegram import team_groups as TG
+    lang = await lang_of(call.from_user.id) or "uz"
+    if not await _founder(call.from_user.id):
+        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        return
+    await call.answer(t("team_started", lang), show_alert=True)
+
+    async def go():
+        for chat_id in await sync_to_async(TG.groups)():
+            await _sync_and_tell(call.bot, call.from_user.id, chat_id, lang)
+    asyncio.create_task(go())
+
+
+async def _card(bot, tg: int, user, why: str, lang: str):
+    """Фото человека и кнопки «показать / скрыть»."""
+    from app_telegram import team_groups as TG
+    text = f"<b>{escape(user.fullname or '—')}</b>" + (f" @{escape(user.username)}" if user.username else "")
+    if why:
+        text += "\n" + t(f"team_why_{why}", lang)
+    has = bool(await sync_to_async(TG.sig)(user))
+    kb = InlineKeyboardMarkup(row_width=2)
+    if has:
+        kb.insert(Btn(t("team_show", lang), callback_data=f"tgf:s:{user.tg_id}"))
+    kb.insert(Btn(t("team_hide", lang), callback_data=f"tgf:h:{user.tg_id}"))
+    try:
+        if has:
+            from PIL import Image, ImageOps
+            buf = BytesIO()
+            with Image.open(Path(user.photo.path)) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")
+                im.thumbnail((1000, 1000))
+                im.save(buf, "JPEG", quality=85)
+            buf.seek(0)
+            await bot.send_photo(tg, InputFile(buf, "photo.jpg"), caption=text, reply_markup=kb)
+        else:
+            await bot.send_message(tg, text, reply_markup=kb)
+    except (exceptions.TelegramAPIError, OSError):
+        log.exception("team card")
+
+
+async def review(call: types.CallbackQuery):
+    from app_telegram import team_groups as TG
+    lang = await lang_of(call.from_user.id) or "uz"
+    if not await _founder(call.from_user.id):
+        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        return
+    await call.answer()
+    wait = await sync_to_async(TG.waiting)()
+    # без фото решать нечего, поэтому сначала те, у кого оно есть
+    for user, why in sorted(wait, key=lambda x: x[1] == "none")[:REVIEW]:
+        await _card(call.bot, call.from_user.id, user, why, lang)
+        await asyncio.sleep(0.05)
+    if len(wait) > REVIEW:
+        await _say(call.bot, call.from_user.id, t("team_more", lang, n=len(wait) - REVIEW),
+                   InlineKeyboardMarkup().add(Btn(t("team_review", lang, n=len(wait)), callback_data="tgr")))
+
+
+async def decide(call: types.CallbackQuery):
+    from app_telegram import team_groups as TG
+    from app_telegram.models import TGUser
+    lang = await lang_of(call.from_user.id) or "uz"
+    if not await _founder(call.from_user.id):
+        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        return
+    _, act, tg = call.data.split(":")
+    user = await sync_to_async(lambda: TGUser.objects.filter(tg_id=int(tg)).first())()
+    if not user:
+        await call.answer(t("team_unknown", lang), show_alert=True)
+        return
+    await sync_to_async(TG.force)(user, act == "s")
+    await call.answer(t("team_shown" if act == "s" else "team_hidden", lang))
+    other = Btn(t("team_hide", lang), callback_data=f"tgf:h:{tg}") if act == "s" else Btn(t("team_show", lang), callback_data=f"tgf:s:{tg}")
+    try:
+        await call.message.edit_reply_markup(InlineKeyboardMarkup().add(other))
+    except exceptions.TelegramAPIError:
+        pass
+
+
+def register_team_groups(dp: Dispatcher):
+    """До register_group_chat: тот забирает все сообщения групп."""
+    dp.register_my_chat_member_handler(bot_moved)
+    dp.register_chat_member_handler(person_moved)
+    dp.register_message_handler(group_migrated, content_types=[types.ContentType.MIGRATE_TO_CHAT_ID], state="*")
+    dp.register_message_handler(status, commands=["jamoa", "team"], chat_type=types.ChatType.PRIVATE, state="*")
+    dp.register_callback_query_handler(pick_section, lambda c: c.data.startswith("tgl:"), state="*")
+    dp.register_callback_query_handler(refresh, text="tgs", state="*")
+    dp.register_callback_query_handler(review, text="tgr", state="*")
+    dp.register_callback_query_handler(decide, lambda c: c.data.startswith("tgf:"), state="*")

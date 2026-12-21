@@ -149,6 +149,36 @@ class TeamListView(generics.ListAPIView):
     permission_classes = [AllowAny]
 
 
+class TeamGroupsView(views.APIView):
+    """
+    GET /team/groups/ — Brand Face, координаторы, мобилографы из групп Telegram
+    (app_telegram/team_groups.py). Только публичное: имя, фото, регион.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        from django.core.cache import cache
+        from app_telegram import team_groups as TG
+        from app_telegram.thumbs import thumb_rel_url
+        data = cache.get('team:groups')
+        if data is None:
+            try:
+                data = [{
+                    'key': key,
+                    'members': [{'id': u.id, 'fullname': TG.tidy(u.fullname), 'photo': thumb_rel_url(photo, 600),
+                                 'region': u.region or ''} for u, photo in people],
+                } for key, people in TG.sections()]
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception('team groups')
+                data = [{'key': key, 'members': []} for key in TG.SECTIONS]      # Redis недоступен — страница всё равно откроется
+            else:
+                cache.set('team:groups', data, 60)
+        return Response({'sections': [
+            {**s, 'members': [{**m, 'photo': request.build_absolute_uri(m['photo'])} for m in s['members']]} for s in data]})
+
+
 class ArticleViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
     authentication_classes = [TGUserJWTAuthentication]  # НОВОЕ

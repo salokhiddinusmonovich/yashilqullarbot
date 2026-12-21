@@ -1,0 +1,131 @@
+"""👥 Группы команды → сайт: подключение, вход и выход, фильтр фото, решение основателя, API."""
+import os, sys, asyncio, io, tempfile
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
+import django; django.setup()
+from django.conf import settings; settings.ALLOWED_HOSTS = ["*"]; settings.MEDIA_ROOT = tempfile.mkdtemp()
+from django.core.management import call_command
+call_command("migrate", run_syncdb=True, verbosity=0)
+import fakeredis, fakeredis.aioredis, tgbot.services.lang as L
+srv = fakeredis.FakeServer(); L._sync = fakeredis.FakeRedis(server=srv, decode_responses=True); L._async = fakeredis.aioredis.FakeRedis(server=srv, decode_responses=True)
+from django.core.cache import cache
+from django.core.files.base import ContentFile
+from django.test import Client
+from PIL import Image
+from aiogram import Bot, Dispatcher, types
+from aiogram.contrib.fsm_storage.memory import MemoryStorage
+from aiogram.utils import exceptions
+from app_telegram.models import TGUser, TeamMemberYashilQullar
+from app_telegram import faces, team_groups as TG
+import bot as B
+import tgbot.services.team_sync as TS
+TS.PAUSE = 0
+
+ok = 0
+def check(c, m):
+    global ok; assert c, m; ok += 1; print("  ✓", m)
+
+def pic(color, size=(400, 500)):
+    b = io.BytesIO(); Image.new("RGB", size, color).save(b, "PNG"); return b.getvalue()
+
+# ── сам фильтр: без лица, мелкое, битое ──
+check(faces.check(pic("white")) == "no_face", "картинка без лица — не годится")
+check(faces.check(pic("white", (200, 200))) == "small" and faces.check(b"x") == "broken", "мелкая и битая — не годятся")
+# дальше вердикт задаём цветом: зелёное фото «хорошее»
+def fake(data):
+    r, g, b = Image.open(io.BytesIO(data)).convert("RGB").getpixel((5, 5)); return "ok" if g > 200 and r < 50 else "blurry"
+faces.check = fake
+
+GID = -1001
+INSIDE, OUT, PHOTOS, EDITS, ALERTS, TGPIC, BOT_ADMIN = {}, [], [], [], [], {}, {"v": True}
+U = lambda i, bot=False: types.User(id=i, is_bot=bot, first_name="x")
+async def get_me(self): return U(123456, True)
+async def get_chat_member(self, chat_id, user_id):
+    if user_id == 123456: return types.ChatMember(status="administrator" if BOT_ADMIN["v"] else "member", user=U(user_id, True))
+    st = INSIDE.get(user_id)
+    if st is None: raise exceptions.BadRequest("Bad Request: user not found")
+    if st == "error": raise exceptions.BadRequest("Bad Request: something else")
+    return types.ChatMember(status=st, user=U(user_id))
+async def count(self, chat_id): return 10
+async def get_chat(self, chat_id): return types.Chat(id=chat_id, type="supergroup", title="Koord <1>")
+async def send_message(self, chat_id, text, *a, reply_markup=None, **k): OUT.append((chat_id, text, reply_markup))
+async def send_photo(self, chat_id, photo, caption=None, reply_markup=None, **k): PHOTOS.append((chat_id, caption, reply_markup))
+async def answer_cb(self, callback_query_id=None, text=None, **k): ALERTS.append(text)
+async def edit_text(self, text, *a, reply_markup=None, **k): EDITS.append(text)
+async def edit_kb(self, *a, reply_markup=None, **k): EDITS.append(reply_markup)
+async def profile_photos(self, user_id, offset=None, limit=None):
+    return types.UserProfilePhotos(total_count=1, photos=[[types.PhotoSize(file_id=f"p{user_id}", file_unique_id="x", width=1, height=1)]] if user_id in TGPIC else [])
+async def download(self, fid, destination=None, **k): destination.write(TGPIC[int(fid[1:])])
+for name, fn in dict(get_me=get_me, get_chat_member=get_chat_member, get_chat_member_count=count, get_chat=get_chat, send_message=send_message, send_photo=send_photo,
+                     answer_callback_query=answer_cb, edit_message_text=edit_text, edit_message_reply_markup=edit_kb,
+                     get_user_profile_photos=profile_photos, download_file_by_id=download).items(): setattr(Bot, name, fn)
+
+class Cfg:
+    class misc: miniapp_url = "https://app.yashilqollar.uz"
+    class tg_bot: admin_ids = []
+bot = Bot(token="123456:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"); bot["config"] = Cfg
+dp = Dispatcher(bot, storage=MemoryStorage()); B.register_all_filters(dp); B.register_all_handlers(dp)
+def user(tg, name, color=None, **kw):
+    u = TGUser.objects.create(tg_id=tg, fullname=name, **kw)
+    if color: u.photo.save(f"{tg}.png", ContentFile(pic(color)))
+    return u
+GREEN, RED = (0, 255, 0), (255, 0, 0)
+user(1, "Boss", GREEN, role="Founder"); user(2, "Oddiy", is_admin=True)
+aziza = user(10, "AZIZA  karimova", GREEN, region="samarkand", balance=5); bad = user(11, "Bekzod", RED, username="bek"); user(12, "Rasmsiz")
+user(13, "Chet", GREEN); alt = user(14, "Malika", RED); lead = user(15, "Lead", GREEN, username="Shahlo_Z"); TeamMemberYashilQullar.objects.create(fullname="Lead", telegram_username="@shahlo_z")
+TGPIC[14] = pic(GREEN); INSIDE.update({1: "creator", 10: "member", 11: "member", 12: "administrator", 14: "restricted", 15: "member"})
+
+chat = {"id": GID, "type": "supergroup", "title": "Koord <1>"}
+def go(**upd):
+    async def run():
+        Dispatcher.set_current(dp); Bot.set_current(bot)
+        await dp.process_update(types.Update(**{"update_id": 1, **upd}))
+        await asyncio.gather(*[x for x in asyncio.all_tasks() if x is not asyncio.current_task()])
+    for x in (OUT, PHOTOS, EDITS, ALERTS): x.clear()
+    cache.clear(); asyncio.run(run())
+def moved(by, who, old, new, kind="chat_member"):
+    m = lambda s: {"status": s, "user": {"id": who, "is_bot": who == 123456, "first_name": "x"}}
+    go(**{kind: {"chat": chat, "from": {"id": by, "is_bot": False, "first_name": "x"}, "date": 0, "old_chat_member": m(old), "new_chat_member": m(new)}})
+botm = lambda by, old, new: moved(by, 123456, old, new, "my_chat_member")
+def cb(uid, data): go(callback_query={"id": "1", "from": {"id": uid, "is_bot": False, "first_name": "x"}, "chat_instance": "1", "data": data, "message": {"message_id": 1, "date": 0, "chat": {"id": uid, "type": "private"}}})
+def say(uid, text): go(message={"message_id": 1, "date": 0, "chat": {"id": uid, "type": "private"}, "from": {"id": uid, "is_bot": False, "first_name": "x"}, "text": text, "entities": [{"type": "bot_command", "offset": 0, "length": len(text.split()[0])}]})
+cbs = lambda kb: [b.callback_data for r in kb.inline_keyboard for b in r]
+def site(key="coordinator"):
+    cache.clear(); r = Client().get("/team/groups/").json(); return {m["fullname"]: m for s in r["sections"] if s["key"] == key for m in s["members"]}
+
+# ── подключение ──
+INSIDE[1] = "creator"
+say(1, "/jamoa"); check("birorta" in OUT[0][1], "/jamoa без групп — как подключить")
+botm(2, "left", "member"); check(not OUT, "добавил не основатель — бот молчит")
+botm(1, "left", "member"); check(OUT[0][0] == 1 and "&lt;1&gt;" in OUT[0][1] and "admin" in OUT[0][1] and len(cbs(OUT[0][2])) == 4, "добавил основатель — вопрос «какая команда» и просьба дать админа")
+cb(2, f"tgl:coordinator:{GID}"); check(not TG.groups() and "asoschi" in ALERTS[0], "раздел выбирает только основатель")
+BOT_ADMIN["v"] = False; cb(1, f"tgl:coordinator:{GID}"); check("admin emasman" in OUT[-1][1] and not site(), "бот не админ — просит права, список пуст")
+BOT_ADMIN["v"] = True; botm(1, "member", "administrator")
+check("ro'yxatdan o'tgan: 6" in OUT[-1][1] and "Saytda: 2" in OUT[-1][1] and cbs(OUT[-1][2]) == ["tgr"], "дали админа → сверка сама, отчёт с числами")
+s = site(); check(set(s) == {"Aziza Karimova", "Malika"}, "на сайте только с хорошим фото; основатель и оргкоманда не дублируются")
+check(set(s["Malika"]) == {"id", "fullname", "photo", "region"} and "team_groups/14_" in s["Malika"]["photo"], "плохое фото в анкете → взяли из профиля Telegram; лишних данных в API нет")
+check(not site("brand_face") and len(Client().get("/team/groups/").json()["sections"]) == 3, "остальные разделы пустые, но есть")
+
+# ── вход и выход ──
+moved(13, 13, "left", "member"); check("Chet" in site(), "вступил → сразу на сайте")
+moved(13, 13, "member", "left"); check("Chet" not in site(), "вышел → пропал")
+moved(99, 99, "left", "member"); user(99, "Keyin", GREEN); asyncio.run(TS.check_photos(bot, TG.all_members())); check("Keyin" in site(), "сначала вступил, потом зарегистрировался → появился")
+INSIDE[10] = "error"; INSIDE[99] = "left"; asyncio.run(TS.sync_group(bot, GID)); check("Aziza Karimova" in site() and "Keyin" not in site(), "сверка: сбой Telegram никого не убирает, вышедшего — убирает")
+
+# ── спорные фото ──
+cb(2, "tgr"); check(not PHOTOS and not OUT, "проверять фото может только основатель")
+cb(1, "tgr"); check(len(PHOTOS) == 1 and "Bekzod" in PHOTOS[0][1] and "xira" in PHOTOS[0][1] and any("Rasmsiz" in o[1] and cbs(o[2]) == ["tgf:h:12"] for o in OUT), "карточка с причиной; без фото — только «не показывать»")
+cb(2, "tgf:s:11"); check("Bekzod" not in site(), "чужой не покажет")
+cb(1, "tgf:s:11"); check("Bekzod" in site(), "основатель показал с этим фото")
+bad.photo.save("new.png", ContentFile(pic(RED, (410, 500)))); check("Bekzod" not in site(), "человек сменил фото — разрешение больше не действует")
+say(1, "/jamoa @bek"); check(cbs(PHOTOS[0][2]) == ["tgf:s:11", "tgf:h:11"], "/jamoa @username — карточка")
+cb(1, "tgf:h:10"); check("Aziza Karimova" not in site(), "скрыл → пропала")
+cb(1, "tgf:s:10"); check("Aziza Karimova" in site(), "вернул")
+say(1, "/jamoa"); check("<b>Koordinatorlar</b>: 2" in OUT[0][1] and "tgs" in cbs(OUT[0][2]), "/jamoa — сколько людей и кнопка обновления")
+say(2, "/jamoa"); check("asoschi" in OUT[0][1], "/jamoa — только основателю")
+
+# ── миграция и отключение ──
+go(message={"message_id": 1, "date": 0, "chat": chat, "from": {"id": 1, "is_bot": False, "first_name": "x"}, "migrate_to_chat_id": -2002})
+check(set(TG.groups()) == {-2002} and "Aziza Karimova" in site(), "группа стала супергруппой — ничего не потерялось")
+chat["id"] = -2002; botm(1, "administrator", "kicked"); check(not TG.groups() and not site() and "chiqarildim" in OUT[0][1], "бота убрали → люди пропали, основателю сообщение")
+print(f"OK: {ok} проверок")

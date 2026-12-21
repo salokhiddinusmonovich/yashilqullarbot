@@ -43,3 +43,5 @@ django-cors-headers
 google-auth
 gunicorn
 zxing-cpp>=2.2,<3   # чтение QR со скриншота (админ пересылает боту)
+opencv-python-headless==4.10.0.84   # лицо на фото команды (app_telegram/faces.py)
+numpy<2

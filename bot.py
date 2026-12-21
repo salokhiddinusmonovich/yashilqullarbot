@@ -22,6 +22,7 @@ setup_django()
 from tgbot.config import load_config
 from tgbot.handlers.subscriptions import register_subscription
 from tgbot.handlers.group_chat import register_group_chat
+from tgbot.handlers.team_groups import register_team_groups
 from tgbot.filters.admin import AdminFilter
 from tgbot.handlers.admin import register_admin
 from tgbot.handlers.start import register_user
@@ -51,6 +52,7 @@ from tgbot.services.impact_prompt import impact_prompt_loop
 from tgbot.services.wrapped import wrapped_loop
 from tgbot.handlers.digest import register_digest
 from tgbot.services.digest import digest_loop
+from tgbot.services.team_sync import team_loop
 from tgbot.handlers.language import register_language
 from tgbot.handlers.miniapp import register_miniapp, setup_menu_button
 from tgbot.middlewares.environment import EnvironmentMiddleware
@@ -89,6 +91,7 @@ def register_all_filters(dp):
 
 def register_all_handlers(dp):
     # ── Работает ВСЕГДА, независимо от режима ──
+    register_team_groups(dp)         # 👥 группы команды → раздел «Команда» на сайте, /jamoa (раньше ассистента групп)
     register_group_chat(dp)          # 💬 ассистент в группах (@yashilqollarchat) — ПЕРВЫМ: всё из групп только сюда
     register_admin(dp)               # админ-панель — не относится к Mini App вообще
     register_spots_start(dp)         # t.me/<бот>?start=spot — «📍 Iflos joy» из Mini App (раньше общего /start)
@@ -210,6 +213,9 @@ async def main():
     asyncio.create_task(impact_prompt_loop(bot))
     # 🎁 Итоги года — 20 декабря всем, кто был на мероприятиях (tgbot/services/wrapped.py)
     asyncio.create_task(wrapped_loop(bot))
+
+    # 👥 Команда на сайте: новые фото — раз в полчаса, полная сверка групп — ночью (tgbot/services/team_sync.py)
+    asyncio.create_task(team_loop(bot))
 
     # Запуск polling
     try:
