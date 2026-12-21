@@ -141,4 +141,14 @@ cb(1, f"tgl:coordinator:{GID}"); check("Aziza Karimova" in site(), "вернул
 go(message={"message_id": 1, "date": 0, "chat": chat, "from": {"id": 1, "is_bot": False, "first_name": "x"}, "migrate_to_chat_id": -2002})
 check(set(TG.groups()) == {-2002} and "Aziza Karimova" in site(), "группа стала супергруппой — ничего не потерялось")
 chat["id"] = -2002; botm(1, "administrator", "kicked"); check(not TG.groups() and not site() and "chiqarildim" in OUT[0][1], "бота убрали → люди пропали, основателю сообщение")
+# ── служебные аккаунты и повторы ──
+from types import SimpleNamespace as _N
+check(all(TG.is_service(_N(fullname=f, username=u)) for f, u in [("Admin", None), ("Ali", "yqadmin"), ("Yashil Qo'llar - Admin", "x"), ("Helper", "some_bot")])
+      and not TG.is_service(_N(fullname="Akmalova Zilola", username="zilola")), "«Admin», боты и аккаунт проекта — служебные")
+chat["id"] = GID; botm(1, "left", "member"); cb(1, f"tgl:coordinator:{GID}")
+chat["id"] = -3003; chat["title"] = "Media 2"; botm(1, "left", "member"); cb(1, f"tgl:mobilograph:-3003")
+for g in (GID, -3003): TG.set_member(g, 10, True)
+check("Aziza Karimova" in site() and "Aziza Karimova" not in site("mobilograph"), "человек в двух группах — на сайте один раз")
+user(77, "Admin", GREEN); TG.set_member(GID, 77, True); asyncio.run(TS.check_photos(bot, [77])); check("Admin" not in site(), "аккаунт «Admin» на сайт не попадает")
 print(f"OK: {ok} проверок")
+

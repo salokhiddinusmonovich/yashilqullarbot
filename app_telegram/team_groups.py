@@ -140,6 +140,16 @@ def _users(ids):
                 .only("id", "tg_id", "fullname", "photo", "region", "username", "balance", "role"))
 
 
+SERVICE_NAMES = {"admin", "administrator", "админ", "администратор", "yashil qo'llar", "yashil qollar"}
+
+
+def is_service(u) -> bool:
+    """Служебные аккаунты (админка, боты, аккаунт проекта) — не люди, на сайте их не показываем."""
+    name = " ".join((u.fullname or "").replace("ʻ", "'").replace("’", "'").lower().split())
+    user = (u.username or "").lstrip("@").lower()
+    return name in SERVICE_NAMES or "admin" in user or user.endswith("bot") or name.startswith("yashil qo'llar")
+
+
 def _on_top() -> set:
     """Кто уже стоит выше, среди основателей и организационной команды: второй раз не показываем."""
     from .models import TeamMemberYashilQullar
@@ -156,16 +166,17 @@ def tidy(name: str) -> str:
 def sections() -> list:
     """[(раздел, [(TGUser, путь к фото), …]), …] — все три раздела, даже пустые."""
     gs, ver, dec, top = groups(), verdicts(), forced(), _on_top()
-    out = []
-    for key in SECTIONS:
-        ids = set().union(*[members(c) for c, g in gs.items() if g["section"] == key])
+    out, seen = [], set()
+    for key in SECTIONS:                      # человек из нескольких групп показывается один раз, в первом разделе
+        ids = set().union(*[members(c) for c, g in gs.items() if g["section"] == key]) - seen
         people = []
         for u in _users(ids):
-            if (u.username or "").lstrip("@").lower() in top and u.username:
+            if ((u.username or "").lstrip("@").lower() in top and u.username) or is_service(u):
                 continue
             photo = shown_photo(u, ver.get(u.tg_id), dec.get(u.tg_id))
             if photo:
                 people.append((u, photo))
+                seen.add(u.tg_id)
         people.sort(key=lambda p: (-p[0].balance, p[0].fullname.lower()))
         out.append((key, people))
     return out
@@ -177,7 +188,7 @@ def waiting() -> list:
     out = []
     for u in _users(all_members()):
         v = ver.get(u.tg_id)
-        if ((u.username or "").lower() in top and u.username) or not v or dec.get(u.tg_id) == "hide":
+        if ((u.username or "").lower() in top and u.username) or is_service(u) or not v or dec.get(u.tg_id) == "hide":
             continue
         if not shown_photo(u, v, dec.get(u.tg_id)) and v["sig"] == sig(u):
             out.append((u, v["v"]))
