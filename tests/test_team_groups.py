@@ -150,5 +150,10 @@ chat["id"] = -3003; chat["title"] = "Media 2"; botm(1, "left", "member"); cb(1, 
 for g in (GID, -3003): TG.set_member(g, 10, True)
 check("Aziza Karimova" in site() and "Aziza Karimova" not in site("mobilograph"), "человек в двух группах — на сайте один раз")
 user(77, "Admin", GREEN); TG.set_member(GID, 77, True); asyncio.run(TS.check_photos(bot, [77])); check("Admin" not in site(), "аккаунт «Admin» на сайт не попадает")
+noz = user(78, "Nozanin Qahramonova", GREEN, username="noz_q"); TG.set_member(GID, 78, True); asyncio.run(TS.check_photos(bot, [78]))
+check("Nozanin Qahramonova" in site(), "координатор показан")
+TeamMemberYashilQullar.objects.create(fullname="Qahramonova  Nozanin", telegram_username=None)
+check("Nozanin Qahramonova" not in site(), "уже есть в Organization без ника — узнаём по имени, второй раз не показываем")
+user(79, "Nozanin", GREEN); TG.set_member(GID, 79, True); asyncio.run(TS.check_photos(bot, [79])); check("Nozanin" in site(), "одно совпавшее имя — не повод прятать")
 print(f"OK: {ok} проверок")
 

@@ -150,11 +150,26 @@ def is_service(u) -> bool:
     return name in SERVICE_NAMES or "admin" in user or user.endswith("bot") or name.startswith("yashil qo'llar")
 
 
+def _name_key(name: str) -> frozenset:
+    """«Qahramonova Nozanin» и «Nozanin  Qahramonova» — один человек: сравниваем набор слов без регистра и апострофов."""
+    return frozenset(w.lower().replace("’", "'").replace("ʻ", "'") for w in (name or "").split())
+
+
 def _on_top() -> set:
-    """Кто уже стоит выше, среди основателей и организационной команды: второй раз не показываем."""
+    """Кто уже стоит выше, среди основателей и организационной команды: второй раз не показываем.
+    Узнаём по Telegram-нику, а у кого ника в карточке нет — по имени и фамилии."""
     from .models import TeamMemberYashilQullar
-    names = TeamMemberYashilQullar.objects.exclude(telegram_username=None).values_list("telegram_username", flat=True)
-    return {n.strip().rstrip("/").split("/")[-1].lstrip("@").lower() for n in names if n.strip()}
+    out = set()
+    for nick, name in TeamMemberYashilQullar.objects.values_list("telegram_username", "fullname"):
+        if nick and nick.strip():
+            out.add(nick.strip().rstrip("/").split("/")[-1].lstrip("@").lower())
+        if len(_name_key(name)) >= 2:
+            out.add(_name_key(name))
+    return out
+
+
+def _is_on_top(u, top: set) -> bool:
+    return bool(u.username and u.username.lstrip("@").lower() in top) or (len(_name_key(u.fullname)) >= 2 and _name_key(u.fullname) in top)
 
 
 def tidy(name: str) -> str:
@@ -171,7 +186,7 @@ def sections() -> list:
         ids = set().union(*[members(c) for c, g in gs.items() if g["section"] == key]) - seen
         people = []
         for u in _users(ids):
-            if ((u.username or "").lstrip("@").lower() in top and u.username) or is_service(u):
+            if _is_on_top(u, top) or is_service(u):
                 continue
             photo = shown_photo(u, ver.get(u.tg_id), dec.get(u.tg_id))
             if photo:
@@ -188,7 +203,7 @@ def waiting() -> list:
     out = []
     for u in _users(all_members()):
         v = ver.get(u.tg_id)
-        if ((u.username or "").lower() in top and u.username) or is_service(u) or not v or dec.get(u.tg_id) == "hide":
+        if _is_on_top(u, top) or is_service(u) or not v or dec.get(u.tg_id) == "hide":
             continue
         if not shown_photo(u, v, dec.get(u.tg_id)) and v["sig"] == sig(u):
             out.append((u, v["v"]))
