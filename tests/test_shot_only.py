@@ -1,0 +1,66 @@
+"""📸 Режим «только скриншот»: /start и любое сообщение → просьба о скриншоте; картинка → модераторам; приглашения не теряются."""
+import os, sys, asyncio, tempfile
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
+os.environ["SHOT_ONLY"] = "1"; os.environ["PROOF_MODERATORS"] = "salo_kh,shahlo_zarifova"
+import django; django.setup()
+from django.conf import settings; settings.MEDIA_ROOT = tempfile.mkdtemp()
+from django.core.management import call_command
+call_command("migrate", run_syncdb=True, verbosity=0)
+import fakeredis, fakeredis.aioredis, tgbot.services.lang as L
+srv = fakeredis.FakeServer(); L._sync = fakeredis.FakeRedis(server=srv, decode_responses=True); L._async = fakeredis.aioredis.FakeRedis(server=srv, decode_responses=True)
+from io import BytesIO
+from PIL import Image
+from aiogram import Bot, Dispatcher, types
+from aiogram.contrib.fsm_storage.memory import MemoryStorage
+from app_telegram.models import TGUser
+from app_telegram import proofs as PF, referrals
+import bot as B
+OUT, PHOTOS, COPIES = [], [], []
+async def fake_send(self, chat_id, text, *a, **k): OUT.append((chat_id, text)); return None
+async def fake_photo(self, chat_id, photo, *a, **k): PHOTOS.append(chat_id); return None
+async def fake_copy(self, chat_id, from_chat, mid, *a, **k): COPIES.append(chat_id); return None
+async def fake_dl(self, fid, destination=None, **k):
+    b = BytesIO(); Image.new("RGB", (300, 500), (int(fid[-2:]) * 3 % 255, 90, 30)).save(b, "PNG"); destination.write(b.getvalue()); return destination
+async def _nop(self, *a, **k): return True
+Bot.edit_message_caption = Bot.edit_message_reply_markup = Bot.answer_callback_query = Bot.edit_message_text = _nop
+Bot.send_message = fake_send; Bot.send_photo = fake_photo; Bot.copy_message = fake_copy; Bot.download_file_by_id = fake_dl
+class Cfg:
+    class misc: miniapp_url = "https://app.yashilqollar.uz"
+    class tg_bot: admin_ids = []
+bot = Bot(token="123456:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"); bot["config"] = Cfg
+dp = Dispatcher(bot, storage=MemoryStorage())
+B.register_all_filters(dp); B.register_all_handlers(dp)
+ok = 0
+def check(c, m):
+    global ok; assert c, m; ok += 1; print("  ✓", m)
+NICK = {1: "salo_kh", 2: "shahlo_zarifova", 3: "other_founder"}
+def feed(uid, text=None, photo=None):
+    OUT.clear(); PHOTOS.clear(); COPIES.clear(); Dispatcher.set_current(dp); Bot.set_current(bot)
+    msg = {"message_id": 1, "date": 0, "chat": {"id": uid, "type": "private"},
+           "from": {"id": uid, "is_bot": False, "first_name": "U", "language_code": "ru", **({"username": NICK[uid]} if uid in NICK else {})}}
+    if text: msg["text"] = text; msg["entities"] = [{"type": "bot_command", "offset": 0, "length": len(text.split()[0])}] if text.startswith("/") else []
+    if photo: msg["photo"] = [{"file_id": photo, "file_unique_id": photo, "width": 300, "height": 500}]
+    async def go(): await dp.process_update(types.Update(**{"update_id": 1, "message": msg})); await asyncio.sleep(0.3)
+    asyncio.run(go())
+salo = TGUser.objects.create(tg_id=1, fullname="Salokh", role="Founder", username="salo_kh")
+TGUser.objects.create(tg_id=2, fullname="Shahlo", username="shahlo_zarifova")
+TGUser.objects.create(tg_id=3, fullname="Boshqa asoschi", role="Founder", username="other_founder")
+vol = TGUser.objects.create(tg_id=700, fullname="Aziza", region="jizzakh")
+
+feed(700, "/start"); check(len(OUT) == 1 and "скриншот" in OUT[0][1] and "+5" in OUT[0][1], "/start → только просьба прислать скриншот, +5")
+feed(700, "Salom"); check("скриншот" in OUT[0][1], "любой текст → та же просьба")
+feed(700, "/profile"); check("скриншот" in OUT[0][1], "старые команды выключены")
+feed(700, photo="f11"); check(sorted(PHOTOS) == [1, 2] and len(PF.all_proofs("new")) == 1, "картинка → карточка только Салоху и Шахло, другому основателю — нет")
+sid = PF.all_proofs()[0]["id"]
+OUT.clear(); Dispatcher.set_current(dp); Bot.set_current(bot)
+asyncio.run(dp.process_update(types.Update(**{"update_id": 2, "callback_query": {"id": "1", "chat_instance": "1", "data": f"pfm:a:{sid}",
+    "from": {"id": 3, "is_bot": False, "first_name": "F", "username": "other_founder"}, "message": {"message_id": 5, "date": 0, "chat": {"id": 3, "type": "private"}}}})))
+vol.refresh_from_db(); check(vol.balance == 0, "другой основатель одобрить не может")
+asyncio.run(dp.process_update(types.Update(**{"update_id": 3, "callback_query": {"id": "2", "chat_instance": "1", "data": f"pfm:a:{sid}",
+    "from": {"id": 2, "is_bot": False, "first_name": "S", "username": "shahlo_zarifova"}, "message": {"message_id": 6, "date": 0, "chat": {"id": 2, "type": "private"}}}})))
+vol.refresh_from_db(); check(vol.balance == 5, "Шахло одобрила → +5")
+feed(900, "/start ref_700"); check("скриншот" in OUT[0][1] and referrals.stats(700)["invited"] == 1 and referrals.BONUS == 10, "ссылка-приглашение записана, бонус 10")
+feed(900, photo="f22"); check(sorted(COPIES) == [1, 2] and "Спасибо" in OUT[-1][1], "незарегистрированный: картинка обоим модераторам, ему «спасибо»")
+feed(1, "/yakun_hammaga"); check(OUT and "скриншот" not in OUT[0][1], "Салох пользуется ботом как обычно")
+print(f"OK: {ok} проверок")

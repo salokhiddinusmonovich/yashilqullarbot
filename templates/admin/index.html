@@ -149,8 +149,7 @@
         <h2>{% yq "dash_quick" %}</h2>
         <ul class="d-links">
           <li><a href="{% url 'admin:app_telegram_projectparticipation_report' %}">{% yq "rep_title" %}</a></li>
-          {% comment %}📸 скриншоты за баллы выключены (proofs.ON) — вернуть строку, когда снова понадобятся
-          <li><a href="{% url 'admin:app_telegram_projectparticipation_proofs' %}">{% yq "proofs_title" %}</a></li>{% endcomment %}
+          <li><a href="{% url 'admin:app_telegram_projectparticipation_proofs' %}">{% yq "proofs_title" %}</a></li>
           <li><a href="{% url 'admin:app_telegram_projectparticipation_spots' %}">{% yq "spots_title" %}</a></li>
           <li><a href="{% url 'admin:app_telegram_projectparticipation_certificate' %}">{% yq "cert_title" %}</a></li>
           <li><a href="{% url 'admin:app_telegram_projectparticipation_assistant' %}">{% yq "ai_title" %}</a></li>

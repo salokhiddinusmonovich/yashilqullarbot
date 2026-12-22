@@ -30,13 +30,12 @@ from PIL import Image
 
 from .spots import photo_url, save_jpeg  # noqa: F401 — фото храним так же
 
-# 📸 Выключено 22.12.2026 по просьбе основателя: скриншоты за баллы пока не нужны.
-# Код и данные на месте. Вернуть: ON = os.environ.get("PROOFS", "1") != "0"
-ON = False
+ON = os.environ.get("PROOFS", "1") != "0"
 POINTS = int(os.environ.get("PROOF_POINTS", "5"))
 STATUSES = ("new", "approved", "rejected")
 PER_DAY = int(os.environ.get("PROOF_PER_DAY", "3"))
-MODERATORS = {u.strip().lstrip("@").lower() for u in os.environ.get("PROOF_MODERATORS", "shahlo_zarifova").split(",") if u.strip()}
+# Кто получает скриншоты и одобряет их: только эти ники (с 22.12.2026 — без остальных основателей)
+MODERATORS = {u.strip().lstrip("@").lower() for u in os.environ.get("PROOF_MODERATORS", "salo_kh,shahlo_zarifova").split(",") if u.strip()}
 MAX_BYTES = 15 * 1024 * 1024
 SIMILAR = 3           # сколько бит из 64 могут отличаться, чтобы считать картинки похожими
 
@@ -88,22 +87,19 @@ def _many(key: str, limit: int) -> list:
 
 
 def moderators_for() -> list:
-    """Кто решает: роль Founder и исключения из PROOF_MODERATORS. Галочки is_admin недостаточно."""
+    """Кто решает: только ники из PROOF_MODERATORS. Ни роль Founder, ни галочка is_admin сами по себе не дают права."""
     from django.db.models import Q
     from .models import TGUser
-    who = Q(role=TGUser.Role.FOUNDER)
+    who = Q(pk__in=[])
     for name in MODERATORS:
         who |= Q(username__iexact=name) | Q(username__iexact=f"@{name}")
     return list(TGUser.objects.filter(who, tg_id__isnull=False))
 
 
 def can_moderate(user, p: dict | None = None) -> bool:
-    """p — конкретный скриншот: свой собственный может одобрить только основатель."""
-    from .models import TGUser
+    """p — конкретный скриншот: свой собственный не одобряет никто (его одобряет второй модератор)."""
     if not user:
         return False
-    if user.role == TGUser.Role.FOUNDER:
-        return True
     return (user.username or "").lstrip("@").lower() in MODERATORS and not (p and p["uid"] == user.id)
 
 

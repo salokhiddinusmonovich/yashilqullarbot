@@ -1,7 +1,7 @@
 """📸 Skrinshot → ball: бот, админы, Mini App, админка."""
 import os, sys, asyncio, io, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
+os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"; os.environ["PROOF_MODERATORS"] = "a1,a2,shahlo_zarifova"
 import django; django.setup()
 from django.conf import settings; settings.ALLOWED_HOSTS = ["*"]; settings.MEDIA_ROOT = tempfile.mkdtemp()
 from django.core.management import call_command
@@ -21,8 +21,6 @@ from aiogram import Bot, Dispatcher, types
 from aiogram.contrib.fsm_storage.memory import MemoryStorage
 from app_telegram.models import TGUser
 from app_telegram import proofs as PF
-assert PF.ON is False  # выключено по просьбе основателя; ниже проверяем спящий код, включив его на время теста
-PF.ON = True
 import app_telegram.admin as ADM; ADM.send_in_background = TT.send_in_background
 from API import webapp as W
 import bot as B
@@ -58,10 +56,10 @@ class Cfg:
 bot = Bot(token="123456:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"); bot["config"] = Cfg
 dp = Dispatcher(bot, storage=MemoryStorage()); B.register_all_filters(dp); B.register_all_handlers(dp)
 vol = TGUser.objects.create(tg_id=700, fullname="Aziza <b>", region="jizzakh", username="aziza")
-adm = TGUser.objects.create(tg_id=701, fullname="Admin", role="Founder")
-adm2 = TGUser.objects.create(tg_id=702, fullname="Admin2", role="Founder")
+adm = TGUser.objects.create(tg_id=701, fullname="Admin", role="Founder", username="a1")
+adm2 = TGUser.objects.create(tg_id=702, fullname="Admin2", role="Founder", username="a2")
 TGUser.objects.create(tg_id=703, fullname="Oddiy admin", is_admin=True)
-NAMES = {700: "aziza"}
+NAMES = {700: "aziza", 701: "a1", 702: "a2"}
 def feed(uid, **kw):
     """Настоящий апдейт через весь диспетчер: проверяем и порядок регистрации хендлеров."""
     who = {"id": uid, "is_bot": False, "first_name": "T", **({"username": NAMES[uid]} if uid in NAMES else {})}; msg = {"message_id": 1, "date": 0, "chat": {"id": uid, "type": "private"}}

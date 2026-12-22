@@ -16,7 +16,7 @@ from html import escape
 from django.db.models import F
 
 log = logging.getLogger(__name__)
-BONUS = 5
+BONUS = 10
 
 
 def _r():

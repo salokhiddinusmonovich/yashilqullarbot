@@ -1,8 +1,5 @@
-# Push в main → тесты → (если зелёные) деплой на сервер по SSH (scripts/deploy.sh).
-# Нужны секреты репозитория (Settings → Secrets and variables → Actions):
-#   DEPLOY_HOST         — IP сервера
-#   DEPLOY_SSH_KEY      — приватный ключ (его публичная половина на сервере в authorized_keys с command="…deploy.sh")
-#   DEPLOY_KNOWN_HOSTS  — строка из `ssh-keyscan -t ed25519 <IP>` (чтобы не подключиться к подменённому серверу)
+# Push в main → тесты. Сам деплой делает сервер: scripts/autodeploy.sh раз в минуту забирает новый main
+# (без SSH-ключей и секретов в GitHub), обновляется, проверяет и при ошибке откатывается.
 name: deploy
 
 on:
@@ -31,18 +28,3 @@ jobs:
       - name: Тесты
         run: python tests/run.py
 
-  deploy:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - name: Деплой на сервер
-        env:
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          HOST: ${{ secrets.DEPLOY_HOST }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # ключ на сервере ограничен одной командой (deploy.sh) — что бы мы ни передали, выполнится только она
-          ssh -i ~/.ssh/deploy -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 root@"$HOST" deploy
