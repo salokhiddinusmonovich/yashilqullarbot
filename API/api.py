@@ -108,7 +108,7 @@ class LogoutView(views.APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         try:
-            token = RefreshToken(refresh_token)
+            token = CustomRefreshToken(refresh_token)
             token.blacklist()
             return Response(
                 {"detail": "Successfully logged out"},
