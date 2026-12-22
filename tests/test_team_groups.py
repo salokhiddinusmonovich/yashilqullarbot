@@ -155,5 +155,7 @@ check("Nozanin Qahramonova" in site(), "координатор показан")
 TeamMemberYashilQullar.objects.create(fullname="Qahramonova  Nozanin", telegram_username=None)
 check("Nozanin Qahramonova" not in site(), "уже есть в Organization без ника — узнаём по имени, второй раз не показываем")
 user(79, "Nozanin", GREEN); TG.set_member(GID, 79, True); asyncio.run(TS.check_photos(bot, [79])); check("Nozanin" in site(), "одно совпавшее имя — не повод прятать")
+hid = user(6368105590, "Bexruz Egamberdiyev", GREEN); TG.set_member(GID, hid.tg_id, True); asyncio.run(TS.check_photos(bot, [hid.tg_id]))
+check("Bexruz Egamberdiyev" not in site() and TG.members(GID) >= {hid.tg_id}, "скрытый основателем — не на сайте, хотя в группе")
 print(f"OK: {ok} проверок")
 

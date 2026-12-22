@@ -1,7 +1,7 @@
 """📸 Skrinshot → ball: бот, админы, Mini App, админка."""
 import os, sys, asyncio, io, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"; os.environ["PROOF_MODERATORS"] = "a1,a2,shahlo_zarifova"
+os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"; os.environ["PROOF_MODERATORS"] = "a1,a2,shahlo_zarifova"; os.environ["PROOF_PER_DAY"] = "3"
 import django; django.setup()
 from django.conf import settings; settings.ALLOWED_HOSTS = ["*"]; settings.MEDIA_ROOT = tempfile.mkdtemp()
 from django.core.management import call_command

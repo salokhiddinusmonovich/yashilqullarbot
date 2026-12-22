@@ -63,4 +63,6 @@ vol.refresh_from_db(); check(vol.balance == 5, "Шахло одобрила → 
 feed(900, "/start ref_700"); check("скриншот" in OUT[0][1] and referrals.stats(700)["invited"] == 1 and referrals.BONUS == 10, "ссылка-приглашение записана, бонус 10")
 feed(900, photo="f22"); check(sorted(COPIES) == [1, 2] and "Спасибо" in OUT[-1][1], "незарегистрированный: картинка обоим модераторам, ему «спасибо»")
 feed(1, "/yakun_hammaga"); check(OUT and "скриншот" not in OUT[0][1], "Салох пользуется ботом как обычно")
+for i in range(6): feed(700, photo=f"f{40 + i * 7}")
+check(len(PF.all_proofs("new")) == 6 and "+5" in OUT[-1][1], "лимита нет: 6 скриншотов за день — все на проверке")
 print(f"OK: {ok} проверок")

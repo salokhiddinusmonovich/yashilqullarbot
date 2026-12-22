@@ -155,6 +155,17 @@ def _name_key(name: str) -> frozenset:
     return frozenset(w.lower().replace("’", "'").replace("ʻ", "'") for w in (name or "").split())
 
 
+# Скрыты с сайта по решению основателя (22.12.2026), хотя пока состоят в группах. Аккаунты, баллы и группы не трогаем.
+# Вернуть человека — удалить его id отсюда.
+HIDDEN = {
+    7253901433,   # Akmalova Zilola
+    6194133698,   # Elyoraxon Zokirjonova
+    6938195486,   # Nurmatova Madinabonu
+    6368105590,   # Bexruz Egamberdiyev
+    6932894829,   # Sardorbek Nurillayev
+}
+
+
 def _on_top() -> set:
     """Кто уже стоит выше, среди основателей и организационной команды: второй раз не показываем.
     Узнаём по Telegram-нику, а у кого ника в карточке нет — по имени и фамилии."""
@@ -186,7 +197,7 @@ def sections() -> list:
         ids = set().union(*[members(c) for c, g in gs.items() if g["section"] == key]) - seen
         people = []
         for u in _users(ids):
-            if _is_on_top(u, top) or is_service(u):
+            if _is_on_top(u, top) or is_service(u) or u.tg_id in HIDDEN:
                 continue
             photo = shown_photo(u, ver.get(u.tg_id), dec.get(u.tg_id))
             if photo:
@@ -203,7 +214,7 @@ def waiting() -> list:
     out = []
     for u in _users(all_members()):
         v = ver.get(u.tg_id)
-        if _is_on_top(u, top) or is_service(u) or not v or dec.get(u.tg_id) == "hide":
+        if _is_on_top(u, top) or is_service(u) or u.tg_id in HIDDEN or not v or dec.get(u.tg_id) == "hide":
             continue
         if not shown_photo(u, v, dec.get(u.tg_id)) and v["sig"] == sig(u):
             out.append((u, v["v"]))

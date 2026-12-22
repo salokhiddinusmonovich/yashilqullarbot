@@ -33,7 +33,7 @@ from .spots import photo_url, save_jpeg  # noqa: F401 — фото храним 
 ON = os.environ.get("PROOFS", "1") != "0"
 POINTS = int(os.environ.get("PROOF_POINTS", "5"))
 STATUSES = ("new", "approved", "rejected")
-PER_DAY = int(os.environ.get("PROOF_PER_DAY", "3"))
+PER_DAY = int(os.environ.get("PROOF_PER_DAY", "0"))   # 0 — без лимита (так с 22.12.2026)
 # Кто получает скриншоты и одобряет их: только эти ники (с 22.12.2026 — без остальных основателей)
 MODERATORS = {u.strip().lstrip("@").lower() for u in os.environ.get("PROOF_MODERATORS", "salo_kh,shahlo_zarifova").split(",") if u.strip()}
 MAX_BYTES = 15 * 1024 * 1024
@@ -117,6 +117,8 @@ def _rl(uid: int) -> str:
 
 
 def left_today(uid: int) -> int:
+    if not PER_DAY:
+        return 1                                   # без лимита: в Mini App кнопка всегда активна
     return max(0, PER_DAY - int(_r().get(_rl(uid)) or 0))
 
 
@@ -133,7 +135,7 @@ def create(user, data: bytes, note: str = "") -> dict:
     rl = _rl(user.id)
     n = r.incr(rl)
     r.expire(rl, 2 * 86400)
-    if n > PER_DAY:
+    if PER_DAY and n > PER_DAY:
         r.decr(rl)
         raise Refused("limit")
     sha = hashlib.sha256(data).hexdigest()
