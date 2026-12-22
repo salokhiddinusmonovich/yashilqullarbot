@@ -864,7 +864,7 @@ def dashboard_context():
     # что ждёт действий
     try:
         from . import proofs
-        proofs_new = len(proofs.all_proofs("new"))
+        proofs_new = len(proofs.all_proofs("new")) if proofs.ON else 0
     except Exception:
         proofs_new = 0
     nogroup = sum(1 for p in upcoming if not p.chat_link and p.date >= now)

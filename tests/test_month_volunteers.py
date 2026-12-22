@@ -13,6 +13,7 @@ from django.test import Client
 from django.utils import timezone
 from app_telegram.models import TGUser
 from app_telegram import proofs as PF
+PF.ON = True  # скриншоты выключены в проде; проверяем код, включив на время теста
 
 ok = 0
 def check(c, m):

@@ -30,7 +30,9 @@ from PIL import Image
 
 from .spots import photo_url, save_jpeg  # noqa: F401 — фото храним так же
 
-ON = os.environ.get("PROOFS", "1") != "0"
+# 📸 Выключено 22.12.2026 по просьбе основателя: скриншоты за баллы пока не нужны.
+# Код и данные на месте. Вернуть: ON = os.environ.get("PROOFS", "1") != "0"
+ON = False
 POINTS = int(os.environ.get("PROOF_POINTS", "5"))
 STATUSES = ("new", "approved", "rejected")
 PER_DAY = int(os.environ.get("PROOF_PER_DAY", "3"))

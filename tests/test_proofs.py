@@ -21,6 +21,8 @@ from aiogram import Bot, Dispatcher, types
 from aiogram.contrib.fsm_storage.memory import MemoryStorage
 from app_telegram.models import TGUser
 from app_telegram import proofs as PF
+assert PF.ON is False  # выключено по просьбе основателя; ниже проверяем спящий код, включив его на время теста
+PF.ON = True
 import app_telegram.admin as ADM; ADM.send_in_background = TT.send_in_background
 from API import webapp as W
 import bot as B
