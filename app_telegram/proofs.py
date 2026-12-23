@@ -331,7 +331,9 @@ def decide(pid: int, approve: bool, by_tg: int = 0, closed: bool = False) -> tup
             r.hdel(f"proof:{pid}", "decided")     # база не ответила — решение можно принять ещё раз
             raise
     r.hset(f"proof:{pid}", mapping={"status": "approved" if approve else "rejected", "handled_by": by_tg or 0,
-                                      "decided_at": int(time.time()), **({"closed": 1} if closed and not approve else {})})
+                                      "decided_at": int(time.time()), **({"closed": 1} if closed and not approve else {}),
+                                      # присланный по старой цене записан с 5: сохраняем, сколько начислили на самом деле
+                                      **({"points": p["points"]} if approve else {})})
     if approve and r.hexists(f"proof:{pid}", "username"):        # прислал гость: зарегистрирован уже — баллы сразу, нет — ждут
         try:
             uid = get(pid)["uid"] or TGUser.objects.filter(tg_id=p["tg"]).values_list("id", flat=True).first()
@@ -516,6 +518,29 @@ def topup_once_20261223() -> int:
     import logging
     logging.getLogger(__name__).warning("proof topup 20261223: @zenbaxa +%s", paid)
     return paid
+
+
+def fix_price_once_20261223() -> tuple[int, int]:
+    """Разово: 23.12 вечером скриншоты, присланные по цене 5, одобрили по 30, но в записи осталось 5.
+    На баланс ушло 30, а гостю при регистрации пришло бы 5. Правим запись; кто успел зарегистрироваться, доплачиваем разницу.
+    → (исправлено записей, доплачено людям)"""
+    from .models import TGUser
+    r, fixed, paid = _r(), 0, 0
+    if not r.set("proof:fixprice:20261223", 1, nx=True):
+        return 0, 0
+    for p in all_proofs("approved"):
+        at = int(p.get("decided_at") or 0)
+        if p["points"] != 5 or at < 1798048800:                  # 23.12.2026 18:00 UTC: до этого по 5 одобряли по-настоящему
+            continue
+        r.hset(f"proof:{p['id']}", "points", POINTS)
+        fixed += 1
+        if p.get("username") is not None and p.get("credited") and p["uid"]:
+            u = TGUser.objects.filter(id=p["uid"], created__gt=timezone.datetime.fromtimestamp(at, tz=timezone.utc)).first()
+            if u:                                                 # баллы пришли при регистрации, уже по записи с 5
+                TGUser.objects.filter(id=u.id).update(balance=F("balance") + POINTS - 5)
+                paid += 1
+    logging.getLogger(__name__).warning("proof price fix: %s, доплачено %s", fixed, paid)
+    return fixed, paid
 
 
 def approved_at5_today() -> list:

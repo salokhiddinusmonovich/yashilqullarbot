@@ -44,6 +44,7 @@
               {% if r.copy_of %}<div class="pf-warn">{% yq "proofs_copy" %} #{{ r.copy_of }}</div>{% endif %}
               {% if st == "rejected" %}<div class="pf-muted">{{ r.label|noemoji }}</div>{% endif %}
               <div class="pf-muted">{{ r.date|date:"d.m.Y H:i" }}</div>
+              {% if r.decided and r.status != "new" %}<div class="pf-muted">{% yq "proofs_by" %}: {{ r.by|default:"—" }}, {{ r.decided|date:"d.m.Y H:i" }}</div>{% endif %}
               {% if me and not r.can and st != "rejected" %}<div class="pf-muted">{% yq "proofs_own" %}</div>{% endif %}
               {% if r.can and st == "extra" %}
                 <label class="pf-tick"><input type="checkbox" form="pf-take" name="id" value="{{ r.id }}" {% if r.repeat %}checked{% endif %}> {% yq "proofs_take" %}</label>

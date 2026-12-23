@@ -320,8 +320,12 @@ class ProjectParticipationAdmin(ExportMixin, admin.ModelAdmin):
         groups = PF.people(PF.all_proofs())
         nick = dict(TGUser.objects.filter(tg_id__in=[g[0]["tg"] for g in groups if g[0]["tg"]]).values_list("tg_id", "username"))
 
+        who = dict(TGUser.objects.filter(tg_id__in={p["revoked_by"] or p["handled_by"] for g in groups for p in g} - {0}).values_list("tg_id", "fullname"))
+
         def row(p):
-            return {**p, "small": PF.photo_url(p["photo"], 500), "full": PF.photo_url(p["photo"]),
+            at = int(p.get("decided_at") or 0)
+            return {**p, "by": who.get(p["revoked_by"] or p["handled_by"], ""),
+                    "decided": timezone.localtime(datetime.fromtimestamp(at, tz=dt_tz.utc)) if at else None, "small": PF.photo_url(p["photo"], 500), "full": PF.photo_url(p["photo"]),
                     "date": timezone.localtime(datetime.fromtimestamp(p["created"], tz=dt_tz.utc)),
                     "label": trn("proofs_closed") if p["closed"] else bt(f"proof_st_{p['status']}", lang),
                     "can": bool(me) and PF.can_moderate(me, p)}

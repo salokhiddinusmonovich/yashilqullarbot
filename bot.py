@@ -227,6 +227,7 @@ async def main():
         from app_telegram import proofs as _pf
         from asgiref.sync import sync_to_async as _s2a
         await _s2a(_pf.topup_once_20261223)()
+        await _s2a(_pf.fix_price_once_20261223)()
         if await _s2a(_pf._r().set)("proof:report:20261223", 1, nx=True):
             rows = await _s2a(_pf.approved_at5_today)()
             text = "📸 Bugun 5 ball bilan tasdiqlangan skrinshotlar (endi narx 30):\n" + ("\n".join(f"#{i} {n} @{u}" for n, u, i in rows) or "yo'q")

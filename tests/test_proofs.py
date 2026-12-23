@@ -15,6 +15,7 @@ TT.run_with_bot_in_background = lambda fn: TASKS.append(fn)
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
+from django.utils import timezone
 from PIL import Image, ImageDraw
 from rest_framework.test import APIRequestFactory, force_authenticate
 from aiogram import Bot, Dispatcher, types
@@ -230,6 +231,19 @@ cl.post(url + "?st=extra", {"id": [e2, e3], "act": "revoke"}); cl.post(url + "?s
 run_tasks(); check(bal(ex) == 5 and not [x for x in OUT if x[0] == 840] and not card(page("extra"), e2), "забрали за отмеченные один раз, людям молча")
 check(all(page(k) for k in ("approved", "rejected", "nope")), "остальные вкладки открываются")
 TGUser.objects.filter(id=adm.id).update(username="boshqa"); check(cl.post(url, {"id": own, "act": "reject"}).status_code == 403, "больше не модератор — кнопки в админке не работают"); TGUser.objects.filter(id=adm.id).update(username="a1")
+
+# ── прислали по старой цене, одобрили по новой: в записи — сколько начислили ──
+op = TGUser.objects.create(tg_id=850, fullname="Old price")
+photo(850, "p1", shot(51)); p1 = last(); L._sync.hset(f"proof:{p1}", "points", 1)
+feed(701, data=f"pfm:a:{p1}"); check(bal(op) == 5 and PF.get(p1)["points"] == 5 and any(x[0] == 850 and "+5" in x[1] for x in OUT), "в записи и в сообщении — новая цена")
+check("Admin, " in page("approved"), "в админке видно, кто решил")
+PF.POINTS = 30; now = 1798050000; L._sync.delete("proof:all")
+def old(pid, uid, at, **k): L._sync.hset(f"proof:{pid}", mapping={"tg": 900 + pid, "uid": uid, "points": 5, "status": "approved", "created": at - 60, "decided_at": at, "photo": "x.jpg", **k}); L._sync.zadd("proof:all", {pid: at})
+old(901, op.id, now); old(902, op.id, 1798000000); old(903, 0, now, username="g")
+late = TGUser.objects.create(tg_id=1804, fullname="Late", balance=5); TGUser.objects.filter(id=late.id).update(created=timezone.datetime.fromtimestamp(now + 600, tz=timezone.utc)); old(904, late.id, now, username="g", credited=1)
+check(PF.fix_price_once_20261223() == (3, 1) and PF.fix_price_once_20261223() == (0, 0), "исправление срабатывает один раз")
+check([PF.get(i)["points"] for i in (901, 902, 903, 904)] == [30, 5, 30, 30] and bal(op) == 5 and bal(late) == 30, "записи 30, старые 5 не тронуты, доплата только тому, кто получил 5 при регистрации")
+PF.POINTS = 5
 
 PF.ON = False; check(PF.summary(new.id) is None and call(new, {"photo": up(shot(30))})["result"] == "bad", "PROOFS=0 — выключено"); PF.ON = True
 print(f"OK: {ok} проверок")

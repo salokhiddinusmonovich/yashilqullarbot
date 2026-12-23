@@ -167,6 +167,7 @@ T = {
     "proofs_note_approve": ("Tasdiqlandi: {ids}.", "Одобрено: {ids}.", "Approved: {ids}."), "proofs_note_reject": ("Rad etildi: {ids}.", "Отклонено: {ids}.", "Rejected: {ids}."),
     "proofs_note_close": ("Takror sifatida yopildi: {ids}.", "Закрыто как повтор: {ids}.", "Closed as repeats: {ids}."), "proofs_note_back": ("Navbatga qaytdi: {ids}.", "Вернули в очередь: {ids}.", "Put back: {ids}."),
     "proofs_note_revoke": ("Ballar qaytarib olindi: {ids}.", "Баллы забрали: {ids}.", "Points taken back: {ids}."),
+    "proofs_by": ("Qaror qildi", "Решил(а)", "Decided by"),
     "proofs_note_late": ("Avvalroq hal qilingan: {ids}.", "Уже решено раньше: {ids}.", "Already decided: {ids}."),
     "cert_title": ("Sertifikat dizaynlari", "Дизайны сертификатов", "Certificate designs"),
     "cert_sub": ("Canva'dan ismsiz PNG yuklang va ism, sana, raqam joyini sozlang. O'zgarish barcha sertifikatlarga (eskilariga ham) darhol tatbiq bo'ladi.",
