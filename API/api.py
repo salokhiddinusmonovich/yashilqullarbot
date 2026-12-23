@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import time
 from django.conf import settings
 from rest_framework import status, views, generics
 from django.shortcuts import get_object_or_404
@@ -11,7 +12,8 @@ from app_telegram.models import TGUser, Article, TeamMemberYashilQullar
 from .serializers import ProfileSerializer, ArticleListSerializer, ArticleDetailSerializer, TeamMemberSerializer
 from rest_framework import viewsets
 from app_telegram.models import EcoProject, ProjectParticipation, Partner
-from app_telegram.team_groups import HIDDEN_CARDS
+from app_telegram import logins
+from app_telegram.team_groups import HIDDEN, HIDDEN_CARDS
 from .serializers import EcoProjectSerializer, RegionTeamMemberSerializer, PartnerSerializer, LeaderboardEntrySerializer
 from .authentication import CustomRefreshToken, TGUserJWTAuthentication
 
@@ -48,7 +50,11 @@ class TelegramLoginView(views.APIView):
             hashlib.sha256
         ).hexdigest()
 
-        if hash_val != expected_hash:
+        try:
+            fresh = time.time() - int(data.get('auth_date', 0)) < 24 * 3600
+        except ValueError:
+            fresh = False
+        if not fresh or not hmac.compare_digest(str(hash_val), expected_hash):
             return Response(
                 {"error": "Invalid hash — Telegram verification failed"},
                 status=status.HTTP_401_UNAUTHORIZED
@@ -75,12 +81,10 @@ class TelegramLoginView(views.APIView):
             }
         )
 
-        # Update name/username if returning user
-        if not created:
-            tg_user.fullname = fullname
-            if data.get('username'):
-                tg_user.username = data.get('username')
-            tg_user.save(update_fields=['fullname', 'username'])
+        # Имя не трогаем: оно из анкеты и стоит в сертификатах
+        if not created and data.get('username'):
+            tg_user.username = data.get('username')
+            tg_user.save(update_fields=['username'])
 
         # 4. Generate JWT — we use tg_id as the token subject
         #    We create tokens manually without Django User
@@ -220,6 +224,23 @@ class CreateLoginTokenView(views.APIView):
         })
 
 
+class TelegramLinkView(views.APIView):
+    """
+    POST /me/telegram-link/ → { deep_link } — привязать Telegram к аккаунту сайта.
+    Ник руками не спрашиваем: его можно написать чужой, а по нику даются права (PROOF_MODERATORS).
+    Человек открывает ссылку, подтверждает в боте — tg_id и ник приходят от самого Telegram.
+    409 — уже привязан. Готово — GET /me/ вернёт tg_id.
+    """
+    permission_classes = [IsAuthenticated]
+    authentication_classes = [TGUserJWTAuthentication]
+
+    def post(self, request):
+        if request.user.tg_id:
+            return Response({"error": "already_linked"}, status=status.HTTP_409_CONFLICT)
+        token = logins.link_token(request.user.pk)
+        return Response({"deep_link": f"https://t.me/{settings.TELEGRAM_BOT_USERNAME}?start=link_{token}"})
+
+
 class LoginTokenStatusView(views.APIView):
     """
     GET /login/token/<token>/
@@ -229,7 +250,7 @@ class LoginTokenStatusView(views.APIView):
 
     def get(self, request, token):
         try:
-            lt = LoginToken.objects.get(token=token)
+            lt = logins.fresh_tokens().get(token=token)
         except LoginToken.DoesNotExist:
             return Response({"status": "expired"}, status=status.HTTP_404_NOT_FOUND)
 
@@ -323,15 +344,18 @@ class GoogleLoginView(views.APIView):
         except ValueError:
             return Response({"error": "Invalid Google token"}, status=status.HTTP_401_UNAUTHORIZED)
  
-        email = idinfo.get("email")
+        email = (idinfo.get("email") or "").lower()
         if not email:
             return Response({"error": "Google account has no email"}, status=status.HTTP_400_BAD_REQUEST)
  
         fullname = idinfo.get("name", "")
-        user, created = TGUser.objects.get_or_create(
-            email=email,
-            defaults={"fullname": fullname, "auth_provider": TGUser.AuthProvider.GOOGLE},
-        )
+        user = TGUser.objects.filter(email__iexact=email).first()
+        created = user is None
+        if created:
+            user, created = TGUser.objects.get_or_create(
+                email=email,
+                defaults={"fullname": fullname, "auth_provider": TGUser.AuthProvider.GOOGLE},
+            )
  
         refresh = CustomRefreshToken.for_user_obj(user)
         return Response({
@@ -439,7 +463,7 @@ class RegionTeamView(generics.ListAPIView):
             # Founder, organizer, head_coordinator — сознательно НЕ показываются
             # на главной странице (карта регионов), хотя как роли в системе
             # они по-прежнему существуют.
-        ).annotate(role_rank=role_rank).order_by('role_rank', 'fullname')
+        ).exclude(tg_id__in=HIDDEN).annotate(role_rank=role_rank).order_by('role_rank', 'fullname')
 
 class PublicProfileView(generics.RetrieveAPIView):
     """
@@ -532,7 +556,7 @@ class RegionalTeamOverviewView(views.APIView):
             TGUser.objects.filter(
                 Q(region__in=TASHKENT_CODES, role__in=['coordinator', 'mobilograph']) |
                 (~Q(region__in=TASHKENT_CODES) & Q(role__in=['main_coordinator', 'coordinator', 'organizer', 'mobilograph']))
-            ).annotate(role_rank=role_rank).order_by('role_rank', 'fullname')
+            ).exclude(tg_id__in=HIDDEN).annotate(role_rank=role_rank).order_by('role_rank', 'fullname')
         )
 
         buckets = {}

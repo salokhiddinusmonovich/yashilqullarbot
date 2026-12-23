@@ -2,7 +2,7 @@ from html import escape
 
 from aiogram import Dispatcher
 from aiogram.dispatcher import FSMContext
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from asgiref.sync import sync_to_async
 
 from tgbot.i18n import t
@@ -10,8 +10,50 @@ from tgbot.services.lang import lang_of
 from ..keyboards import reply
 from .qr_handler import process_qr_logic
 from .feedback import ask_feedback
-from .link_account import ask_if_registered
+from .link_account import ask_if_registered, ask_site_link
 from .language import ask_language
+from .register import offer
+
+
+async def ask_login(message: Message, token: str):
+    """
+    Вход на сайт через бота. Сначала спрашиваем: ссылку мог прислать чужой человек,
+    и тогда одно нажатие «Старт» пустило бы его в аккаунт.
+    """
+    from app_telegram import logins
+    if not await sync_to_async(logins.fresh_tokens().filter(token=token, status="pending").exists)():
+        await message.answer(t("login_expired"))
+        return
+    kb = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton(t("btn_login_yes"), callback_data=f"login:{token}"),
+        InlineKeyboardButton(t("btn_login_no"), callback_data="login:no"),
+    )
+    await message.answer(t("login_ask"), reply_markup=kb)
+
+
+async def login_decision(call: CallbackQuery):
+    from app_telegram import logins
+    from app_telegram.models import TGUser
+    token, u = call.data[len("login:"):], call.from_user
+    await call.answer()
+    if token == "no":
+        await call.message.edit_text(t("login_refused"))
+        return
+
+    @sync_to_async
+    def confirm() -> bool:
+        pending = logins.fresh_tokens().filter(token=token, status="pending")
+        if not pending.exists():
+            return False
+        # Имя из Telegram — только новому человеку: у остальных оно из анкеты и стоит в сертификатах
+        user, created = TGUser.objects.get_or_create(
+            tg_id=u.id, defaults={"fullname": u.full_name, "username": u.username, "email": None})
+        if not created and u.username and u.username != user.username:
+            user.username = u.username
+            user.save(update_fields=["username"])
+        return bool(pending.update(status="confirmed", tg_id=u.id))
+
+    await call.message.edit_text(t("login_confirmed") if await confirm() else t("login_expired"))
 
 
 async def user_start(
@@ -20,7 +62,7 @@ async def user_start(
     lang: str = None,
     _args: str = None,
 ):
-    from app_telegram.models import TGUser, LoginToken
+    from app_telegram.models import TGUser
 
     # _args — продолжение после «✅ Я подписался» (ссылку запомнил tgbot/middlewares/subscription.py)
     args = _args if _args is not None else message.get_args()
@@ -42,55 +84,11 @@ async def user_start(
 
     if args and args.startswith("login_"):
 
-        token = args.replace("login_", "")
+        await ask_login(message, args[len("login_"):])
+        return
 
-        tg_id = message.from_user.id
-        fullname = message.from_user.full_name
-
-        user, created = await sync_to_async(
-            TGUser.objects.get_or_create
-        )(
-            tg_id=tg_id,
-            defaults={
-                "fullname": fullname,
-                "username": message.from_user.username or "",
-                "email": None,
-                "phone": "",
-            }
-        )
-
-        if not created:
-
-            user.fullname = fullname
-
-            if message.from_user.username:
-                user.username = message.from_user.username
-
-            await sync_to_async(user.save)(
-                update_fields=[
-                    "fullname",
-                    "username"
-                ]
-            )
-
-        updated = await sync_to_async(
-            LoginToken.objects
-            .filter(
-                token=token,
-                status="pending"
-            )
-            .update
-        )(
-            status="confirmed",
-            tg_id=tg_id
-        )
-
-        await message.answer(
-            t("login_confirmed")
-            if updated
-            else t("login_expired")
-        )
-
+    if args and args.startswith("link_"):
+        await ask_site_link(message, args[len("link_"):])
         return
 
     # ---------------------------------------------------------
@@ -227,6 +225,7 @@ async def user_start(
                 user.is_admin
             ),
         )
+        await offer(message, user)
 
     elif lang is None:
 
@@ -245,3 +244,4 @@ def register_user(dp: Dispatcher):
         commands=["start"],
         state="*"
     )
+    dp.register_callback_query_handler(login_decision, lambda c: (c.data or "").startswith("login:"), state="*")

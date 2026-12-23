@@ -41,6 +41,13 @@ class TGUser(TimeBasedModel):
         FOUNDER = 'Founder', 'Founder'
 
  
+    class Occupation(models.TextChoices):
+        SCHOOL = 'school', tr('occ_school')
+        COLLEGE = 'college', tr('occ_college')
+        UNIVERSITY = 'university', tr('occ_university')
+        WORK = 'work', tr('occ_work')
+        OTHER = 'other', tr('occ_other')
+
     # НОВОЕ: откуда пришёл юзер — нужно, чтобы фронт понимал,
     # какую форму логина показывать, и для аналитики.
     class AuthProvider(models.TextChoices):
@@ -70,6 +77,8 @@ class TGUser(TimeBasedModel):
     experience = models.TextField(blank=True, null=True, verbose_name=tr('f_experience'))
     photo = models.ImageField(upload_to='users_photos/', blank=True, null=True, verbose_name=tr('f_photo'))
     region = models.CharField(max_length=20, choices=Region.choices, blank=True, null=True, verbose_name=tr('f_region'), db_index=True)
+    district = models.CharField(max_length=100, blank=True, null=True, verbose_name=tr('f_district'))   # app_telegram/districts.py
+    occupation = models.CharField(max_length=20, choices=Occupation.choices, blank=True, null=True, verbose_name=tr('f_occupation'))
     education_place = models.CharField(max_length=255, blank=True, null=True, verbose_name=tr('f_education'))
     is_admin = models.BooleanField(default=False, verbose_name=tr('f_is_admin'))
     balance = models.PositiveIntegerField(default=0, verbose_name=tr('f_balance'), db_index=True)

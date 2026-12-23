@@ -15,6 +15,7 @@ from aiogram import Bot, Dispatcher, types
 from aiogram.contrib.fsm_storage.memory import MemoryStorage
 from app_telegram.models import TGUser
 from app_telegram import proofs as PF, referrals
+from tgbot.i18n import t as PF_t
 import bot as B
 OUT, PHOTOS, COPIES = [], [], []
 async def fake_send(self, chat_id, text, *a, **k): OUT.append((chat_id, text)); return None
@@ -63,7 +64,40 @@ asyncio.run(dp.process_update(types.Update(**{"update_id": 3, "callback_query": 
     "from": {"id": 2, "is_bot": False, "first_name": "S", "username": "shahlo_zarifova"}, "message": {"message_id": 6, "date": 0, "chat": {"id": 2, "type": "private"}}}})))
 vol.refresh_from_db(); check(vol.balance == 30, "Шахло одобрила → +30")
 feed(900, "/start ref_700"); check("скриншот" in OUT[0][1] and referrals.stats(700)["invited"] == 1 and referrals.BONUS == 10, "ссылка-приглашение записана, бонус 10")
-feed(900, photo="f22"); check(sorted(COPIES) == [1, 2] and "Спасибо" in OUT[-1][1], "незарегистрированный: картинка обоим модераторам, ему «спасибо»")
+# ── незарегистрированный: те же кнопки, баллы ждут регистрации ──
+import app_telegram.telegram as TGM
+BG = []; TGM.send_in_background = lambda msgs, on_done=None: BG.extend(msgs)
+def decide(sid, act="a", by=1):
+    OUT.clear(); Dispatcher.set_current(dp); Bot.set_current(bot)
+    asyncio.run(dp.process_update(types.Update(**{"update_id": 9, "callback_query": {"id": "9", "chat_instance": "1", "data": f"pfm:{act}:{sid}",
+        "from": {"id": by, "is_bot": False, "first_name": "S", "username": NICK[by]}, "message": {"message_id": 6, "date": 0, "chat": {"id": by, "type": "private"}}}})))
+feed(900, photo="f22"); g = PF.all_proofs("new")[0]
+check(sorted(PHOTOS) == [1, 2] and not COPIES and g["uid"] == 0 and g["tg"] == 900 and "+30" in OUT[-1][1], "незарегистрированный: карточка с кнопками обоим модераторам")
+check("Не зарегистрирован" in PF.card_text(g, "ru"), "в карточке видно, что человека нет в базе")
+decide(g["id"]); check(OUT[-1][0] == 900 and "ждут вас" in OUT[-1][1] and PF.get(g["id"])["status"] == "approved", "одобрили → человеку: баллы ждут, на его языке")
+decide(g["id"], by=2); feed(900, photo="f23"); g2 = PF.all_proofs("new")[0]; feed(900, photo="f24"); g3 = PF.all_proofs("new")[0]; decide(g3["id"], "r")
+check(not PF.month_top()["items"] or all(i["uid"] for i in PF.month_top()["items"]), "в рейтинге месяца гостей нет")
+nu = TGUser.objects.create(tg_id=900, fullname="Yangi"); nu.refresh_from_db()
+check(nu.balance == 30 and BG == [(900, PF_t("proof_claimed", "uz", pts=30))], "зарегистрировался → +30 сразу, отклонённый не считается, сообщение пришло")
+nu.fullname = "Yangi A"; nu.save(); PF.claim(nu); nu.refresh_from_db(); check(nu.balance == 30 and len(BG) == 1, "второй раз не начисляется")
+decide(g2["id"]); nu.refresh_from_db(); check(nu.balance == 60 and "60" in OUT[-1][1], "присланный до регистрации, одобренный после — тоже начислен один раз")
+feed(901, photo="f25"); g4 = PF.all_proofs("new")[0]; decide(g4["id"])
+site = TGUser.objects.create(fullname="Sayt"); site.tg_id = 901; site.save(update_fields=["tg_id"]); site.refresh_from_db(); check(site.balance == 30, "привязал Telegram к аккаунту сайта → баллы пришли")
+def old_reply(uid, ent, cap="📸 Dildora @dil_x\n(ro'yxatdan o'tmagan, ball berib bo'lmaydi)", fid="f90"):
+    OUT.clear(); PHOTOS.clear(); Dispatcher.set_current(dp); Bot.set_current(bot)
+    chat = {"id": uid, "type": "private"}
+    async def go():
+        await dp.process_update(types.Update(**{"update_id": 1, "message": {"message_id": 8, "date": 0, "chat": chat, "text": "+", "from": {"id": uid, "is_bot": False, "first_name": "S", **({"username": NICK[uid]} if uid in NICK else {})},
+            "reply_to_message": {"message_id": 7, "date": 0, "chat": chat, "from": {"id": 123456, "is_bot": True, "first_name": "B"}, "caption": cap, "caption_entities": ent,
+                                 "photo": [{"file_id": fid, "file_unique_id": fid, "width": 300, "height": 500}]}}})); await asyncio.sleep(0.3)
+    asyncio.run(go())
+before = len(PF.all_proofs())
+old_reply(700, [{"type": "text_link", "offset": 3, "length": 7, "url": "tg://user?id=950"}]); check(len(PF.all_proofs()) == before, "волонтёр старые карточки оживить не может")
+old_reply(1, [{"type": "text_mention", "offset": 3, "length": 7, "user": {"id": 960, "is_bot": False, "first_name": "Dildora"}}]); o = PF.all_proofs("new")[0]
+check(sorted(PHOTOS) == [1, 2] and (o["tg"], o["name"], o["username"]) == (960, "Dildora", "dil_x"), "ответ на старую карточку без кнопок → новая с кнопками")
+old_reply(2, [{"type": "text_link", "offset": 3, "length": 7, "url": "tg://user?id=960"}]); check(not PHOTOS and OUT[-1][0] == 2 and len(PF.all_proofs()) == before + 1, "второй модератор — дубля нет")
+old_reply(1, []); check(OUT[-1][1] == PF_t("proof_old_failed", "uz"), "в подписи нет ссылки на человека — честно говорим")
+decide(o["id"], "r")
 feed(1, "/yakun_hammaga"); check(OUT and "скриншот" not in OUT[0][1], "Салох пользуется ботом как обычно")
 for i in range(6): feed(700, photo=f"f{40 + i * 7}")
 check(len(PF.all_proofs("new")) == 6 and "+30" in OUT[-1][1], "лимита нет: 6 скриншотов за день — все на проверке")

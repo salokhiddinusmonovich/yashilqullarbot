@@ -9,6 +9,7 @@ from asgiref.sync import sync_to_async
 from tgbot.i18n import t, current_lang, LANG_BUTTON, LANGS
 from tgbot.keyboards import reply
 from tgbot.services.lang import set_lang
+from .register import repeat
 
 
 async def ask_language(message: types.Message):
@@ -38,6 +39,12 @@ async def lang_chosen(call: types.CallbackQuery, state: FSMContext):
     user = await sync_to_async(TGUser.objects.filter(tg_id=call.from_user.id).only("is_admin").first)()
     if user:
         await call.message.answer(t("main_menu"), reply_markup=reply.hi_there(user.is_admin))
+        if await state.get_state() == "RegisterState:answering":
+            await repeat(call.message, state)
+        return
+
+    if await state.get_state() == "RegisterState:answering":      # посреди анкеты — тот же вопрос на новом языке
+        await repeat(call.message, state)
         return
 
     # Новый человек: язык выбран до регистрации — продолжаем знакомство.

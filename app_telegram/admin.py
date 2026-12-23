@@ -516,8 +516,8 @@ ROLE_COLORS = {
 class TGUserAdmin(admin.ModelAdmin):
     change_form_template = "admin/app_telegram/tguser/change_form.html"
     list_display = ('fullname', 'colored_role', 'region_badge', 'phone', 'visits', 'balance', 'created', 'is_admin')
-    list_filter = ('region', 'role', 'auth_provider', 'is_admin')
-    search_fields = ('fullname', 'username', 'email', 'phone', 'tg_id')
+    list_filter = ('region', 'occupation', 'role', 'auth_provider', 'is_admin')
+    search_fields = ('fullname', 'username', 'email', 'phone', 'tg_id', 'district')
     list_editable = ('is_admin',)
     list_per_page = 50
     show_full_result_count = False

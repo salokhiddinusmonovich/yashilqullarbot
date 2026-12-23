@@ -33,7 +33,7 @@ from django.utils import timezone
 
 from app_telegram.models import TGUser, EcoProject, ProjectParticipation, EcoProjectImage
 from tgbot.i18n import (
-    t, variants, region_label, role_label, status_label, provider_label, LANG_NAMES, ROLES, REGIONS,
+    t, variants, region_label, occupation_label, role_label, status_label, provider_label, LANG_NAMES, ROLES, REGIONS,
 )
 from ..services.lang import lang_of, langs_of
 
@@ -337,6 +337,7 @@ async def cb_event_excel(call, state, pid):
             region_label(u.region) if u.region else "", u.current_age, u.education_place,
             status_label(pp.status),
             timezone.localtime(pp.applied_at).strftime('%d.%m.%Y %H:%M') if pp.applied_at else "",
+            u.district, occupation_label(u.occupation) if u.occupation else "",
         ])
     buf = await sync_to_async(_xlsx)(t("xl_sheet_participants"), t("xl_event_headers"), rows)
     attended = sum(1 for pp in parts if pp.status == 'attended')
