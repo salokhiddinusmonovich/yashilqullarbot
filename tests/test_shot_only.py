@@ -11,6 +11,16 @@ import fakeredis, fakeredis.aioredis, tgbot.services.lang as L
 srv = fakeredis.FakeServer(); L._sync = fakeredis.FakeRedis(server=srv, decode_responses=True); L._async = fakeredis.aioredis.FakeRedis(server=srv, decode_responses=True)
 from io import BytesIO
 from PIL import Image
+
+
+def picture(n):
+    """Разные номера — непохожие картинки (одинаковые бот считает повтором)."""
+    import random
+    rnd = random.Random(n)
+    im = Image.new("L", (9, 8)); im.putdata([rnd.randrange(256) for _ in range(72)])
+    return im.resize((300, 500), Image.NEAREST).convert("RGB")
+
+
 from aiogram import Bot, Dispatcher, types
 from aiogram.contrib.fsm_storage.memory import MemoryStorage
 from app_telegram.models import TGUser
@@ -24,7 +34,7 @@ async def fake_photo(self, chat_id, photo, *a, caption=None, reply_markup=None, 
     else: OUT.append((chat_id, caption)); CARDS.append(chat_id); KB[chat_id] = reply_markup              # картинка с текстом для человека
 async def fake_copy(self, chat_id, from_chat, mid, *a, **k): COPIES.append(chat_id); return None
 async def fake_dl(self, fid, destination=None, **k):
-    b = BytesIO(); Image.new("RGB", (300, 500), (int(fid[-2:]) * 3 % 255, 90, 30)).save(b, "PNG"); destination.write(b.getvalue()); return destination
+    b = BytesIO(); picture(int(fid[-2:])).save(b, "PNG"); destination.write(b.getvalue()); return destination
 async def _nop(self, *a, **k): return True
 Bot.edit_message_caption = Bot.edit_message_reply_markup = Bot.answer_callback_query = Bot.edit_message_text = _nop
 Bot.send_message = fake_send; Bot.send_photo = fake_photo; Bot.copy_message = fake_copy; Bot.download_file_by_id = fake_dl
@@ -86,7 +96,7 @@ check(not PF.month_top()["items"] or all(i["uid"] for i in PF.month_top()["items
 nu = TGUser.objects.create(tg_id=900, fullname="Yangi"); nu.refresh_from_db()
 check(nu.balance == 30 and BG == [(900, PF_t("proof_claimed", "uz", pts=30))], "зарегистрировался → +30 сразу, отклонённый не считается, сообщение пришло")
 nu.fullname = "Yangi A"; nu.save(); PF.claim(nu); nu.refresh_from_db(); check(nu.balance == 30 and len(BG) == 1, "второй раз не начисляется")
-decide(g2["id"]); nu.refresh_from_db(); check(nu.balance == 60 and "60" in OUT[-1][1], "присланный до регистрации, одобренный после — тоже начислен один раз")
+decide(g2["id"]); nu.refresh_from_db(); check(nu.balance == 30, "второй скриншот того же человека — сначала переспрашиваем"); decide(g2["id"], "f"); nu.refresh_from_db(); check(nu.balance == 60 and "60" in OUT[-1][1], "присланный до регистрации, одобренный после — тоже начислен один раз")
 feed(901, photo="f25"); g4 = PF.all_proofs("new")[0]; decide(g4["id"])
 site = TGUser.objects.create(fullname="Sayt"); site.tg_id = 901; site.save(update_fields=["tg_id"]); site.refresh_from_db(); check(site.balance == 30, "привязал Telegram к аккаунту сайта → баллы пришли")
 def old_reply(uid, ent, cap="📸 Dildora @dil_x\n(ro'yxatdan o'tmagan, ball berib bo'lmaydi)", fid="f90"):

@@ -29,11 +29,13 @@ import bot as B
 ok = 0
 def check(c, m):
     global ok; assert c, m; ok += 1; print("  ✓", m)
-def shot(seed, quality=90):
+def shot(seed, quality=90, clock=None):
+    """clock — тот же экран минутой позже: похож, но не та же картинка."""
     im = Image.new("RGB", (540, 960), (250, 250, 250)); d = ImageDraw.Draw(im)
     for i in range(12):
         x, y = (seed * 97 + i * 173) % 440, (seed * 211 + i * 307) % 860
         d.rectangle((x, y, x + 100, y + 90), fill=((seed * 53 + i * 40) % 256, i * 20, (seed * 31) % 256))
+    if clock: d.rectangle((250, 900, 290, 925), fill=(0, 0, 0))
     b = io.BytesIO(); im.save(b, "JPEG", quality=quality); return b.getvalue()
 
 FILES = {}
@@ -135,10 +137,11 @@ check(OUT and "+5" in OUT[0][1], "админ прислал картинку, ч
 
 # ── повтор, похожий, лимит ──
 photo(700, "b", shot(1)); check("allaqachon" in OUT[0][1] and PF.left_today(vol.id) == 2, "тот же файл — не принимаем, лимит не тратится")
-photo(700, "c", shot(1, 60)); check("⚠️" in PHOTOS[0][2] and "#1" in PHOTOS[0][2], "пережатая копия — основателю «похож на #1»")
+photo(700, "c0", shot(1, 60)); check("tasdiqlangan" in OUT[0][1] and "#1" in OUT[0][1] and not PHOTOS and PF.left_today(vol.id) == 2, "та же картинка, но пережатая — «#1 уже одобрен», карточки нет")
+photo(700, "c", shot(1, clock=1)); check("TAKROR" in PHOTOS[0][2] and "#1" in PHOTOS[0][2], "тот же экран позже — карточка с громкой пометкой «повтор #1»")
 pid = PF.all_proofs()[0]["id"]
-feed(701, data=f"pfm:r:{pid}"); check(PF.get(pid)["status"] == "rejected" and bal() == 5 and any(x[0] == 700 and "mos kelmadi" in x[1] for x in OUT), "❌ → отклонён сразу, баллов нет, автору сообщение")
-photo(700, "d", shot(5)); check("⚠️" not in PHOTOS[0][2], "другой скриншот — без предупреждения")
+feed(701, data=f"pfm:r:{pid}"); check(PF.get(pid)["status"] == "rejected" and bal() == 5 and any(x[0] == 700 and "yopildi" in x[1] for x in OUT), "❌ на повторе → закрыт, баллов нет, автору — что это повтор")
+photo(700, "d", shot(5)); check("TAKROR" not in PHOTOS[0][2] and "#1 ✅" in PHOTOS[0][2], "другой скриншот — не повтор, но видно, что за #1 баллы уже есть")
 photo(700, "e", shot(6)); check("Bugun 3" in OUT[0][1] and not PHOTOS, "больше 3 в день — «завтра»")
 
 # ── Mini App ──
@@ -160,7 +163,7 @@ url = "/admin/app_telegram/projectparticipation/proofs/"; mid = r["items"][0]["i
 cl = Client(); cl.login(username="viewer", password="pw"); check(cl.get(url).status_code == 403, "без прав — 403")
 cl = Client(); cl.login(username="adm", password="pw")
 html = cl.get(url).content.decode(); check("Madina" in html and f"#{mid}" in html, "админка: новые скриншоты")
-cl.post(url, {"id": mid, "act": "approve"}); check(bal(new) == 0 and PF.get(mid)["status"] == "new" and 'value="approve"' not in html, "в админке одобрить нельзя даже суперпользователю")
+r403 = cl.post(url, {"id": mid, "act": "approve"}); check(r403.status_code == 403 and bal(new) == 0 and PF.get(mid)["status"] == "new" and 'value="approve"' not in html, "не подтвердил в боте — одобрить нельзя даже суперпользователю")
 feed(701, data=f"pfm:a:{mid}"); feed(701, data=f"pfm:a:{mid}"); check(bal(new) == 5, "основатель одобрил дважды → +5 один раз")
 req = f.get("/x"); force_authenticate(req, user=TGUser.objects.get(id=new.id))
 check(W.BootstrapView.as_view()(req).data["proofs"] == {"earned": 5, "pending": 0, "max": 5}, "bootstrap: заработано 5")
@@ -168,5 +171,65 @@ check("proofs/" in cl.get("/admin/").content.decode(), "ссылка на гла
 from API.api import ProfileView
 req = f.patch("/x", {"role": "Founder", "fullname": "Madina M"}, format="json"); force_authenticate(req, user=TGUser.objects.get(id=new.id)); ProfileView.as_view()(req)
 u = TGUser.objects.get(id=new.id); check(u.role != "Founder" and u.fullname == "Madina M", "сделать себя основателем через профиль нельзя")
+
+# ── повторы: второй раз баллы только вторым нажатием, ошибку можно забрать ──
+PF.PER_DAY = 0
+last = lambda: PF.all_proofs()[0]["id"]
+rv = TGUser.objects.create(tg_id=810, fullname="Rustam", balance=100)
+photo(810, "r1", shot(11)); a = last(); photo(810, "r1b", shot(11, 70)); check(last() == a and "tekshiryapmiz" in OUT[0][1], "та же картинка ждёт проверки — «уже получили»")
+photo(810, "r2", shot(11, clock=1)); b = last(); photo(810, "r3", shot(12)); c = last()
+feed(701, data=f"pfm:a:{a}"); check(bal(rv) == 105 and cbs(EDITS[-1][1]) == [f"pfm:u:{a}"], "первый одобрен сразу, под карточкой «забрать баллы»")
+for x, word in ((b, "Takror"), (c, "ball olgan")):
+    feed(701, data=f"pfm:a:{x}"); check(bal(rv) == 105 and PF.get(x)["status"] == "new" and word in ALERTS[0] and f"pfm:f:{x}" in cbs(EDITS[-1][1]), f"второе одобрение переспрашиваем: {word}")
+check(all(len(PF.card_text(PF.get(b), l)) < 1024 and str(a) in PF.card_text(PF.get(b), l) for l in ("uz", "ru", "en")), "подпись на трёх языках")
+feed(701, data=f"pfm:f:{b}"); feed(701, data=f"pfm:f:{b}"); check(bal(rv) == 110, "«всё равно дать» → один раз")
+feed(703, data=f"pfm:y:{b}"); check(bal(rv) == 110, "не модератор баллы не заберёт")
+feed(701, data=f"pfm:u:{b}"); check(bal(rv) == 110 and set(cbs(EDITS[-1][1])) == {f"pfm:y:{b}", f"pfm:n:{b}"}, "«забрать» сначала переспрашивает")
+feed(701, data=f"pfm:n:{b}"); check(cbs(EDITS[-1][1]) == [f"pfm:u:{b}"], "передумал — прежняя кнопка")
+feed(701, data=f"pfm:y:{b}"); feed(702, data=f"pfm:y:{b}"); check(bal(rv) == 105 and PF.get(b)["status"] == "revoked", "забрали один раз, даже если нажали оба")
+check([x["status"] for x in call(rv)["items"]] == ["new", "rejected", "approved"], "Mini App: забранный выглядит как отклонённый")
+TGUser.objects.filter(id=rv.id).update(balance=2); feed(701, data=f"pfm:y:{a}"); check(bal(rv) == 0 and PF.get(a)["taken"] == 2, "баллы уже потратили — в минус не уходим")
+g = PF.create(PF.Guest(820, "Mehmon", "mehmon"), shot(13)); PF.decide(g["id"], True, 701); PF.revoke(g["id"], 701)
+gu = TGUser.objects.create(tg_id=820, fullname="Mehmon"); check(PF.claim(gu) == 0 and bal(gu) == 0, "гость: забрали до регистрации — при регистрации не начислится")
+g2 = PF.create(PF.Guest(821, "Mehmon2", "mehmon2"), shot(14)); PF.decide(g2["id"], True, 701)
+gu2 = TGUser.objects.create(tg_id=821, fullname="Mehmon2"); PF.claim(gu2); paid = bal(gu2); PF.revoke(g2["id"], 701); PF.revoke(g2["id"], 701); check(paid == 5 and bal(gu2) == 0, "гость: забрали после регистрации — ровно один раз")
+photo(700, "st", shot(12, 60)); check("Boshqa odam" in PHOTOS[0][2] and "TAKROR" not in PHOTOS[0][2], "чужая картинка — модератор предупреждён")
+
+# ── админка: подтверждение в боте, решения, повторы, лишние баллы ──
+import re
+html = cl.get(url).content.decode(); tok = re.search(r"start=adm_(\w+)", html)[1]
+check(re.search(r"start=adm_(\w+)", cl.get(url).content.decode())[1] == tok, "ссылка не меняется при обновлении страницы")
+feed(700, text=f"/start adm_{tok}"); check("asoschi" in OUT[0][1], "не модератор подтвердить не может")
+feed(700, data=f"pfadm:{tok}"); check(PF.admin_login(tok) == "adm", "и кнопкой тоже")
+feed(701, text=f"/start adm_{tok}"); check("adm" in OUT[0][1] and cbs(OUT[0][2])[0] == f"pfadm:{tok}", "модератору — вопрос с логином")
+async def edit_text(self, *a, **k): EDITS.append((a[0] if a else k.get("text"), None))
+Bot.edit_message_text = edit_text
+feed(701, data=f"pfadm:{tok}"); check(PF.admin_login(tok) is None and PF.admin_confirmed(tok) == 701, "подтвердил, второй раз ссылка не сработает")
+def run_tasks():
+    OUT.clear(); EDITS.clear(); todo, TASKS[:] = TASKS[:], []
+    for fn in todo: asyncio.run(fn(bot))
+TASKS.clear()
+ad = TGUser.objects.create(tg_id=830, fullname="Olim", balance=0)
+photo(830, "o1", shot(21)); o1 = last(); photo(830, "o2", shot(22)); o2 = last(); photo(830, "o3", shot(21, clock=1)); o3 = last(); photo(830, "o4", shot(23)); o4 = last()
+page = lambda st="new": cl.get(url + f"?st={st}").content.decode()
+def card(h, i): return f'id="proof-{i}"' in h
+h = page(); check("start=adm_" not in h and card(h, o1) and card(h, o2) and not card(h, o3) and 'value="approve_one"' in h, "очередь по людям, повтор в неё не попал")
+h = page("repeats"); check(card(h, o3) and not card(h, o1) and f"#{o1}</b>" in h, "повтор на своей вкладке, рядом исходный")
+cl.post(url + "?st=repeats", {"id": o3, "act": "back"}); check(card(page(), o3) and not card(page("repeats"), o3), "вернули в очередь")
+cl.post(url, {"id": o1, "act": "approve_one"}); cl.post(url, {"id": o1, "act": "approve_one"})
+check(bal(ad) == 5 and [PF.get(i)["status"] for i in (o1, o2, o3, o4)] == ["approved"] + ["rejected"] * 3, "одобрить один, остальные закрыть — баллы один раз")
+run_tasks(); mine = [x[1] for x in OUT if x[0] == 830]; check(len(mine) == 2 and "+5" in mine[0] and f"#{o2}, #{o3}, #{o4}" in mine[1], "человеку два сообщения: одобрено и одно о закрытых")
+check(EDITS and any("Tasdiqlandi" in (e[0] or "") and "Admin" in e[0] for e in EDITS), "карточки в боте показывают решение")
+photo(701, "own", shot(24)); own = last(); cl.post(url, {"id": own, "act": "approve"}); check(PF.get(own)["status"] == "new", "свой скриншот и в админке не одобрить")
+ex = TGUser.objects.create(tg_id=840, fullname="Extra")
+photo(840, "e1", shot(31)); e1 = last(); photo(840, "e2", shot(31, clock=1)); e2 = last(); photo(840, "e3", shot(32)); e3 = last()
+for i in (e1, e2, e3): PF.decide(i, True, 701)
+h = page("extra"); box = lambda i: re.search(rf'name="id" value="{i}" (checked)?', h)
+check(not box(e1) and box(e2)[1] and not box(e3)[1], "лишние баллы: первый остаётся, явный повтор отмечен, другой — нет")
+cl.post(url + "?st=extra", {"id": [e2, e3], "act": "revoke"}); cl.post(url + "?st=extra", {"id": [e2, e3], "act": "revoke"})
+run_tasks(); check(bal(ex) == 5 and not [x for x in OUT if x[0] == 840] and not card(page("extra"), e2), "забрали за отмеченные один раз, людям молча")
+check(all(page(k) for k in ("approved", "rejected", "nope")), "остальные вкладки открываются")
+TGUser.objects.filter(id=adm.id).update(username="boshqa"); check(cl.post(url, {"id": own, "act": "reject"}).status_code == 403, "больше не модератор — кнопки в админке не работают"); TGUser.objects.filter(id=adm.id).update(username="a1")
+
 PF.ON = False; check(PF.summary(new.id) is None and call(new, {"photo": up(shot(30))})["result"] == "bad", "PROOFS=0 — выключено"); PF.ON = True
 print(f"OK: {ok} проверок")
