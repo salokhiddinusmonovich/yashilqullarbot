@@ -17,11 +17,11 @@ from app_telegram.models import TGUser
 from app_telegram import proofs as PF, referrals
 from tgbot.i18n import t as PF_t
 import bot as B
-OUT, PHOTOS, COPIES, CARDS = [], [], [], []
+OUT, PHOTOS, COPIES, CARDS, KB = [], [], [], [], {}
 async def fake_send(self, chat_id, text, *a, **k): OUT.append((chat_id, text)); return None
 async def fake_photo(self, chat_id, photo, *a, caption=None, reply_markup=None, **k):
     if hasattr(reply_markup, "inline_keyboard"): PHOTOS.append(chat_id)      # карточка модератору
-    else: OUT.append((chat_id, caption)); CARDS.append(chat_id)              # картинка с текстом для человека
+    else: OUT.append((chat_id, caption)); CARDS.append(chat_id); KB[chat_id] = reply_markup              # картинка с текстом для человека
 async def fake_copy(self, chat_id, from_chat, mid, *a, **k): COPIES.append(chat_id); return None
 async def fake_dl(self, fid, destination=None, **k):
     b = BytesIO(); Image.new("RGB", (300, 500), (int(fid[-2:]) * 3 % 255, 90, 30)).save(b, "PNG"); destination.write(b.getvalue()); return destination
@@ -53,6 +53,9 @@ TGUser.objects.create(tg_id=2, fullname="Shahlo", username="shahlo_zarifova")
 TGUser.objects.create(tg_id=3, fullname="Boshqa asoschi", role="Founder", username="other_founder")
 vol = TGUser.objects.create(tg_id=700, fullname="Aziza", region="jizzakh")
 
+for x in ("/start", "/menu", "Меню"):
+    KB.clear(); feed(1, x); check(getattr(KB.get(1), "is_persistent", False) and len(KB[1].keyboard) >= 5, f"основатель: {x} → меню с кнопками, само не прячется")
+CARDS.clear()
 feed(700, "/start"); check(len(OUT) == 1 and "скриншот" in OUT[0][1] and "+30" in OUT[0][1], "/start → только просьба прислать скриншот, +30")
 check(CARDS == [700], "/start → просьба с картинкой")
 feed(700, "Salom"); check("скриншот" in OUT[0][1] and CARDS == [700], "любой текст → та же просьба, картинку не повторяем")

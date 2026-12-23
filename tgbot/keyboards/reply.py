@@ -15,7 +15,7 @@ def hi_there(is_admin: bool = False, lang: str = None):
     ]
     if is_admin:
         keyboard.append([KeyboardButton(text=t("btn_admin", lang))])
-    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
+    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True, is_persistent=True)   # меню не прячется само
 
 
 def auth_btn():

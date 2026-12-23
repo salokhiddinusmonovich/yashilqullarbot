@@ -245,7 +245,13 @@ def register_user(dp: Dispatcher):
 
     dp.register_message_handler(
         user_start,
-        commands=["start"],
+        commands=["start", "menu"],
+        state="*"
+    )
+    dp.register_message_handler(
+        user_start,
+        lambda m: (m.text or "").strip().lower() in ("menu", "menyu", "меню"),
+        chat_type="private",
         state="*"
     )
     dp.register_callback_query_handler(login_decision, lambda c: (c.data or "").startswith("login:"), state="*")
