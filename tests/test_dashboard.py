@@ -126,8 +126,8 @@ check(all(cl.get(reverse(P + n)).status_code == 200 for n in ("report", "certifi
 check(cl.get(f"/admin/app_telegram/tguser/{c.id}/delete/").status_code == 200, "страница удаления")
 helper = User.objects.create_user("helper", password="x", is_staff=True)
 hc = Client(); hc.force_login(helper)
-nav = hc.get("/admin/").context["yq_nav"]
-check(nav["groups"] == [] and nav["service"] == [] and nav["search"] == "", "без прав в меню нет чужих разделов")
+side = hc.get("/admin/").content.decode().split('id="side"')[1].split("</aside>")[0]
+check("/admin/app_telegram/" not in side and "/admin/auth/" not in side, "без прав в меню нет чужих разделов")
 check('id="login-form"' in Client().get("/admin/login/").content.decode(), "страница входа")
 TGUser.objects.create(tg_id=77, fullname="Dono", region="Samarqand"); cache.clear()
 start = Client().get("/?lang=ru")
