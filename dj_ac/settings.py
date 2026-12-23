@@ -68,7 +68,10 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.middleware.locale.LocaleMiddleware',
+    'API.public_cache.PublicCacheMiddleware',      # последним: язык уже выбран, заголовки CORS добавляются и к готовым ответам
 ]
+
+PUBLIC_CACHE_SECONDS = 60      # публичные списки для сайта, см. API/public_cache.py
 
 ROOT_URLCONF = 'dj_ac.urls'
 
