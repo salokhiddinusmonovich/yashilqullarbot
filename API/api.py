@@ -11,6 +11,7 @@ from app_telegram.models import TGUser, Article, TeamMemberYashilQullar
 from .serializers import ProfileSerializer, ArticleListSerializer, ArticleDetailSerializer, TeamMemberSerializer
 from rest_framework import viewsets
 from app_telegram.models import EcoProject, ProjectParticipation, Partner
+from app_telegram.team_groups import HIDDEN_CARDS
 from .serializers import EcoProjectSerializer, RegionTeamMemberSerializer, PartnerSerializer, LeaderboardEntrySerializer
 from .authentication import CustomRefreshToken, TGUserJWTAuthentication
 
@@ -144,7 +145,7 @@ class TeamListView(generics.ListAPIView):
     Фронтенд должен сгруппировать их по полю 'focus' (founder, digital, media, organization).
     """
     # Сортируем по ID или можешь добавить поле order в модель позже
-    queryset = TeamMemberYashilQullar.objects.all().order_by('id') 
+    queryset = TeamMemberYashilQullar.objects.exclude(id__in=HIDDEN_CARDS).order_by('id')
     serializer_class = TeamMemberSerializer
     permission_classes = [AllowAny]
 

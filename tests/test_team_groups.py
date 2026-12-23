@@ -157,5 +157,11 @@ check("Nozanin Qahramonova" not in site(), "уже есть в Organization бе
 user(79, "Nozanin", GREEN); TG.set_member(GID, 79, True); asyncio.run(TS.check_photos(bot, [79])); check("Nozanin" in site(), "одно совпавшее имя — не повод прятать")
 hid = user(6368105590, "Bexruz Egamberdiyev", GREEN); TG.set_member(GID, hid.tg_id, True); asyncio.run(TS.check_photos(bot, [hid.tg_id]))
 check("Bexruz Egamberdiyev" not in site() and TG.members(GID) >= {hid.tg_id}, "скрытый основателем — не на сайте, хотя в группе")
+# ── карточка, убранная основателем ──
+imr = TeamMemberYashilQullar.objects.create(id=24, fullname="Ergashev Imronbek", telegram_username="Imronbek_Ergashev", focus="founder")
+user(80, "Imronbek Ergashev", GREEN, username="imronbek_ergashev"); TG.set_member(GID, 80, True); asyncio.run(TS.check_photos(bot, [80]))
+cards = [m["fullname"] for m in Client().get("/team/").json()]
+check(imr.fullname not in cards and "Qahramonova  Nozanin" in cards, "убранной карточки нет в /team/, остальные на месте")
+check("Imronbek Ergashev" not in site() and TeamMemberYashilQullar.objects.filter(id=24).exists(), "через группу он не возвращается, запись цела")
 print(f"OK: {ok} проверок")
 
