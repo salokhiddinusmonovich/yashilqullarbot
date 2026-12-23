@@ -409,15 +409,15 @@ TEXTS = {
         "ru": "<b>1/8</b> · ✍️ Введите имя и фамилию",
         "en": "<b>1/8</b> · ✍️ Enter your first and last name",
     },
-    "reg_ask_age": {
-        "uz": "<b>2/8</b> · 🎂 Yoshingizni kiriting 👇",
-        "ru": "<b>2/8</b> · 🎂 Сколько вам лет? 👇",
-        "en": "<b>2/8</b> · 🎂 How old are you? 👇",
+    "reg_ask_birth": {
+        "uz": "<b>2/8</b> · 🎂 Tug'ilgan kuningizni yozing, masalan: <code>15.03.2008</code>\n<i>Uni faqat jamoamiz ko'radi.</i>",
+        "ru": "<b>2/8</b> · 🎂 Напишите дату рождения, например: <code>15.03.2008</code>\n<i>Её видит только наша команда.</i>",
+        "en": "<b>2/8</b> · 🎂 Enter your date of birth as day.month.year, e.g. <code>15.03.2008</code>\n<i>Only our team can see it.</i>",
     },
-    "reg_bad_age": {
-        "uz": "Iltimos, yoshingizni 5 dan 120 gacha bo‘lgan raqam bilan kiriting.",
-        "ru": "Пожалуйста, введите возраст числом от 5 до 120.",
-        "en": "Please enter your age as a number from 5 to 120.",
+    "reg_bad_birth": {
+        "uz": "Sanani tushunmadim. Kun.oy.yil tartibida yozing, masalan: <code>15.03.2008</code>",
+        "ru": "Не получилось понять дату. Напишите день.месяц.год, например: <code>15.03.2008</code>",
+        "en": "I couldn't read that date. Use day.month.year, e.g. <code>15.03.2008</code>",
     },
     "reg_ask_email": {
         "uz": "<b>3/8</b> · 📧 Email manzilingizni kiriting 👇",

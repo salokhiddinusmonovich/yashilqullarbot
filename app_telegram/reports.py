@@ -127,7 +127,7 @@ def build_xlsx(parts, events, lang=None, title="", missed=None) -> BytesIO:
         u, p = pp.user, pp.project
         rows.append([
             i, u.fullname, u.phone or "", f"@{u.username}" if u.username else "", u.email or "",
-            u.age or "", u.education_place or "", region_label(u.region, lang) if u.region else "",
+            u.current_age or "", u.education_place or "", region_label(u.region, lang) if u.region else "",
             p.title, region_label(p.region, lang) if p.region else "",
             timezone.localtime(p.date).strftime('%d.%m.%Y') if p.date else "", u.balance,
         ])
@@ -150,7 +150,7 @@ def build_xlsx(parts, events, lang=None, title="", missed=None) -> BytesIO:
         for i, pp in enumerate(missed, 1):
             u, p = pp.user, pp.project
             mrows.append([i, u.fullname, u.phone or "", f"@{u.username}" if u.username else "", u.email or "",
-                          u.age or "", u.education_place or "", region_label(u.region, lang) if u.region else "",
+                          u.current_age or "", u.education_place or "", region_label(u.region, lang) if u.region else "",
                           p.title, region_label(p.region, lang) if p.region else "",
                           timezone.localtime(p.date).strftime('%d.%m.%Y') if p.date else "", u.balance])
         sheet(ws3, t("rep_people_headers", lang), mrows, title)

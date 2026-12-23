@@ -36,6 +36,7 @@ T = {
     "f_updated": ("Yangilangan sana", "Дата обновления", "Updated"),
     "f_tg_id": ("Telegram ID", "Telegram ID", "Telegram ID"),
     "f_fullname": ("F.I.Sh", "ФИО", "Full name"),
+    "f_birth_date": ("Tug'ilgan sana", "Дата рождения", "Date of birth"),
     "f_age": ("Yosh", "Возраст", "Age"),
     "f_phone": ("Telefon", "Телефон", "Phone"),
     "f_username": ("Telegram username", "Telegram username", "Telegram username"),

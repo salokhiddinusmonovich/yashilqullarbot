@@ -521,6 +521,12 @@ class TGUserAdmin(admin.ModelAdmin):
     list_editable = ('is_admin',)
     list_per_page = 50
     show_full_result_count = False
+    exclude = ('age',)                      # возраст считается от даты рождения
+    readonly_fields = ('current_age',)
+
+    @admin.display(description=tr('f_age'))
+    def current_age(self, obj):
+        return obj.current_age or '—'
 
     @admin.display(description=tr('f_role'), ordering='role')
     def colored_role(self, obj):
