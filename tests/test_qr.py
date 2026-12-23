@@ -32,11 +32,11 @@ for i, d in enumerate(dates):
 check([C.season_of(d)[1] for d in dates] == ["☀️ Yoz 2025", "🍂 Kuz 2025", "❄️ Qish 2025–26", "❄️ Qish 2025–26", "🍂 Kuz 2026"], "сезоны: декабрь и январь — одна зима «2025–26»")
 check(C.season_of(dates[0], "ru")[1] == "☀️ Лето 2025", "подписи на языке человека")
 img = C.render_for(pps[-1])
-crop = img.crop((72, 100, 202, 230)).convert("L")
+crop = img.crop((1780, 1984, 2004, 2208)).convert("L")
 dark = sum(crop.histogram()[:120]) / (crop.width * crop.height)
-check(dark > 0.25, "QR нарисован в левом верхнем углу")
+check(dark > 0.25, "QR нарисован внизу справа от подписей")
 import zxingcpp   # тот же, что бот использует для скриншотов (requirements.txt)
-found = [r.text for r in zxingcpp.read_barcodes(img.crop((30, 60, 260, 280)))]
+found = [r.text for r in zxingcpp.read_barcodes(img.crop((1740, 1940, 2050, 2250)))]
 check(C.verify_url(pps[-1].id) in found, f"QR сканируется и ведёт на проверку ({found})")
 c = Client()
 r = c.get(C.verify_url(pps[-1].id).replace(C.PUBLIC_URL, ""))

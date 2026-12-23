@@ -28,11 +28,11 @@ aut, summ, win, nav = ev("Kuzgi plogging", 10), ev("Yozgi subbotnik", 7), ev("Qi
 C.CUSTOM.mkdir(parents=True); Image.new("RGB", (1754, 1240), (200, 0, 0)).save(C.CUSTOM / "template.png")
 (C.CUSTOM / "layout.json").write_text('{"name_y": 640}')
 ds = {d["slug"]: d for d in C.designs()}
-check(C.has_template("kuz") and not (C.CUSTOM / "template.png").exists() and C.layout("kuz")["name_y"] == 640, "старый шаблон и координаты → 🍂 Kuz")
+check((C.DESIGNS / "kuz" / "template.png").exists() and not C.has_template("kuz") and C.layout("kuz")["name_y"] == 552, "старый осенний PNG сохранён, но новый дизайн его заменил")
 check(list(ds)[:4] == ["kuz", "qish", "bahor", "yoz"] and all(ds[k]["ready"] for k in ("kuz", "qish", "bahor", "yoz")) and not ds["qish"]["custom_png"], "4 сезона, у всех есть встроенный дизайн")
-check(C.template_path("qish").name == "qish.png" and C.layout("qish")["name_color"] == "#2F6690" and C.layout("qish")["body_show"], "❄️ Qish без PNG → встроенный зимний (свои цвета, абзац)")
+check(C.template_path("qish").name == "qish.png" and C.layout("qish")["name_color"] == "#0F3A38" and C.layout("qish")["body_show"], "❄️ Qish без PNG → встроенный зимний (свои цвета, абзац)")
 (C.DESIGNS / "bahor").mkdir(parents=True, exist_ok=True); (C.DESIGNS / "bahor" / "layout.json").write_text('{"name_y": 111}')
-check(C.layout("bahor")["name_y"] == 652, "старые координаты из админки не ломают новый встроенный дизайн")
+check(C.layout("bahor")["name_y"] == 552, "старые координаты из админки не ломают новый встроенный дизайн")
 C.save_layout({"name_y": 660}, "bahor"); check(C.layout("bahor")["name_y"] == 660, "правки для нового встроенного — применяются")
 C.delete_design("bahor")
 
@@ -42,7 +42,34 @@ check(C.design_for(summ) == "yoz" and C.design_for(aut) == "kuz", "загруз�
 pp = PP.objects.create(user=u, project=summ, status="attended")
 check(C.render_for(pp).getpixel((10, 10)) == (255, 220, 0), "летний сертификат рисуется на летнем фоне")
 pa = PP.objects.create(user=u, project=aut, status="attended")
-check(C.render_for(pa).getpixel((10, 10)) == (200, 0, 0), "осенний — на осеннем (старое не изменилось)")
+check(C.render_for(pa).size == (3508, 2480) and C.render_for(pa).getpixel((2200, 60)) == (59, 36, 21), "осенний — на новом осеннем, 300 dpi")
+
+# новый встроенный дизайн: имя, оранжевая точка, QR
+YOU = (255, 106, 61)
+def you(im):      # где оранжевая точка на ладони
+    im = im.crop((2140, 480, 3500, 2150)); w = im.width
+    px = [i for i, p in enumerate(im.getdata()) if max(abs(p[0] - YOU[0]), abs(p[1] - YOU[1]), abs(p[2] - YOU[2])) < 3]
+    return (sum(i % w for i in px) // len(px) // 8, sum(i // w for i in px) // len(px) // 8) if px else None
+def cert(name="Aziza Rahimova", event="Plogging", person=7, slug="qish"):
+    return C.render(name, "20.12.2026", "YQ-000001", slug=slug, event_title=event, person=person)
+a = you(cert())
+check(a and a == you(cert(name="Muhammadaziz Khabibullayev", event="Boshqa tadbir")), "оранжевая точка у человека всегда на одном месте")
+check(a != you(cert(person=8)), "у другого человека — на другом")
+paper = (246, 241, 231)
+def clean(im):    # поля слева и полоса у ладони должны остаться пустыми
+    return all(im.getpixel((x, y)) == paper for x in (60, 120, 170, 2070, 2110) for y in range(900, 2400, 4))
+LONG = "Butunjahon atrof-muhitni muhofaza qilish kuniga bag'ishlangan Toshkent viloyati bo'ylab katta plogging marafoni " * 2
+for nm in ("Oy", "Abdulhamidxoʻja Abdurahmonqulovxoʻjayev Muhammadsolihbek oʻgʻli", "Асалхўжа Ғуломжонова", "X" * 60):
+    for evn in ("Plogging", LONG, "Y" * 150, (LONG * 2)[:255]):
+        im = cert(nm, evn)
+        assert clean(im), (nm, evn[:20])
+        assert all(im.getpixel((x, y)) == paper for x in range(190, 2000, 7) for y in range(1916, 1940, 3)), evn[:20]   # текст не доходит до подписей
+check(True, "длинные имена, кириллица и длинные названия не вылезают за поля")
+check(C._name_font("O’ktam G‘ulom") == "s_name" and C._name_font("Ўктам") == "s_name_cyr", "кириллице — свой шрифт, без пустых квадратов")
+import zxingcpp
+vu = C.verify_url(pa.id)
+check(any(r.text == vu for r in zxingcpp.read_barcodes(C.render_for(pa).resize((1754, 1240)))), "QR читается и ведёт на проверку")
+check(b"/MediaBox [ 0 0 84" in C.to_pdf(cert()) and len(C.to_pdf(cert())) < 3_000_000, "PDF — лист A4, меньше 3 МБ")
 
 slug = C.create_design("Navro'z", "🌷")
 C.save_template(png((0, 150, 0)), slug); C.save_meta(slug, months=[], events=[nav.id])

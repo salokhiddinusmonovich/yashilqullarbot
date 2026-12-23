@@ -54,30 +54,33 @@ BUILTIN_LAYOUT = {
 }
 
 # Встроенные сезонные дизайны (cert_assets/seasons/<сезон>.png, генератор — _generate.py рядом):
-# общий стиль, свой цвет и иллюстрация у каждого сезона. Имя, абзац, дата, QR и номер пишет система.
-SEASON_V = 2      # версия встроенных макетов: координаты, сохранённые в админке для старой картинки, не применяются
+# слева имя и слова, справа ладонь из точек: одна точка — один волонтёр, оранжевая — владелец сертификата.
+# Имя, мероприятие, дату, номер, QR и оранжевую точку пишет система (render_season).
+SEASON_V = 3      # версия встроенных макетов: координаты, сохранённые в админке для старой картинки, не применяются
+SEASON_TEXT = {
+    "body_show": True,
+    "body_text": "took part in «{event}» and helped care for the nature of Uzbekistan.\nThank you for your time and your work.",
+}
 _SEASON_BASE = {
-    "name_x": 575, "name_y": 652, "name_max_w": 760, "name_size": 84,
-    "date_x": 395, "date_y": 1036, "date_size": 26,
-    "number_x": 72, "number_y": 84, "number_size": 18,
-    "body_x": 575, "body_y": 722, "body_max_w": 880, "body_size": 24, "body_line": 34, "body_lines": 4,
-    "qr_x": 72, "qr_y": 100, "qr_size": 124,
+    "name_x": 93, "name_y": 552, "name_max_w": 890, "name_size": 132,
+    "date_x": 97, "date_y": 1094, "date_size": 27,
+    "number_x": 268, "number_y": 1094, "number_size": 27,
+    "body_x": 97, "body_y": 776, "body_max_w": 850, "body_size": 28, "body_line": 42, "body_lines": 4,
+    "event_x": 97, "event_y": 1000,
+    "qr_x": 890, "qr_y": 992, "qr_size": 112,
 }
-SEASON_COLORS = {   # имя, дата/номер, абзац, QR
-    "kuz": ("#B8541C", "#6B5B4A", "#4F4A44", "#8A3B12"),
-    "qish": ("#2F6690", "#56626D", "#44505A", "#1E4A6B"),
-    "bahor": ("#C0506F", "#6F5B64", "#4F4549", "#8E3450"),
-    "yoz": ("#2F7D4F", "#566555", "#434D43", "#1F5A38"),
-}
+SEASON_INK = {"kuz": "#3B2415", "qish": "#0F3A38", "bahor": "#153D31", "yoz": "#0F4029"}
+YOU = "#FF6A3D"                                     # оранжевая точка «это вы»
+PALM = {"x": 1106, "y": 236, "w": 610.6, "h": 872}  # место ладони на картинке, как PALM в _generate/scene.js
 
 
 def season_builtin(slug: str | None) -> dict | None:
     """Встроенный дизайн сезона: макет (или None, если у дизайна нет встроенной картинки)."""
-    if slug not in SEASON_COLORS or not (ASSETS / "seasons" / f"{slug}.png").exists():
+    if slug not in SEASON_INK or not (ASSETS / "seasons" / f"{slug}.png").exists():
         return None
-    name_c, muted, body_c, qr_c = SEASON_COLORS[slug]
-    return {**_SEASON_BASE, **BUILTIN_LAYOUT, "name_color": name_c, "date_color": muted, "number_color": muted,
-            "body_color": body_c, "qr_color": qr_c}
+    ink = SEASON_INK[slug]
+    return {**_SEASON_BASE, **SEASON_TEXT, "name_color": ink, "date_color": ink, "number_color": ink,
+            "body_color": ink, "event_color": ink, "qr_color": ink}
 
 
 # ─────────── библиотека дизайнов ───────────
@@ -134,8 +137,14 @@ def save_meta(slug: str, months=None, events=None, name=None, emoji=None):
     (_dir(slug) / "meta.json").write_text(json.dumps(keep, ensure_ascii=False, indent=1))
 
 
+def _png(slug: str) -> Path:
+    """Загруженная картинка дизайна. У сезонов имя с версией: картинки, загруженные до нового вида (декабрь 2026),
+    остаются на диске, но больше не заслоняют встроенный дизайн."""
+    return _dir(slug) / (f"template_v{SEASON_V}.png" if slug in SEASONS else "template.png")
+
+
 def has_template(slug: str) -> bool:
-    return (_dir(slug) / "template.png").exists()
+    return _png(slug).exists()
 
 
 def designs() -> list:
@@ -169,7 +178,7 @@ def delete_design(slug: str):
     import shutil
     d = _dir(slug)
     if slug in SEASONS:
-        for f in ("template.png", "layout.json", "meta.json"):
+        for f in (_png(slug).name, "layout.json", "meta.json"):
             try:
                 (d / f).unlink()
             except OSError:
@@ -228,11 +237,11 @@ def reset(slug: str = FALLBACK):
 
 def template_path(slug: str | None = None) -> Path:
     _migrate_legacy()
-    p = _dir(slug or FALLBACK) / "template.png"
+    p = _png(slug or FALLBACK)
     if p.exists():
         return p
     sp = ASSETS / "seasons" / f"{slug or FALLBACK}.png"
-    if slug in SEASON_COLORS or not slug:
+    if slug in SEASON_INK or not slug:
         if sp.exists():
             return sp
     b = ASSETS / BUILTIN_TEMPLATE
@@ -242,18 +251,26 @@ def template_path(slug: str | None = None) -> Path:
 def save_template(fileobj, slug: str = FALLBACK):
     _dir(slug).mkdir(parents=True, exist_ok=True)
     img = Image.open(fileobj).convert("RGB")
-    img.save(_dir(slug) / "template.png", "PNG")
+    img.save(_png(slug), "PNG")
     return img.size
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=2)      # картинка 3508×2480 занимает 26 МБ
 def _template(path: str, mtime: float) -> Image.Image:
     return Image.open(path).convert("RGB")
 
 
-@lru_cache(maxsize=32)
+# у Caprasimo (шрифт надписи бренда) нет кириллицы, такие имена пишет Vollkorn
+SEASON_FONTS = {"s_name": "Caprasimo-Regular.ttf", "s_name_cyr": "Vollkorn.ttf", "s_text": "Onest-500.ttf", "s_bold": "Onest-700.ttf"}
+
+
+@lru_cache(maxsize=64)
 def _font(kind: str, size: int) -> ImageFont.FreeTypeFont:
-    if kind == "name":
+    if kind in SEASON_FONTS:
+        f = ImageFont.truetype(str(ASSETS / "fonts" / SEASON_FONTS[kind]), size)
+        if kind == "s_name_cyr":
+            f.set_variation_by_axes([900])
+    elif kind == "name":
         f = ImageFont.truetype(str(ASSETS / "fonts" / "PlayfairDisplay-Italic.ttf"), size)
         f.set_variation_by_axes([700])
     else:
@@ -271,9 +288,11 @@ def display_name(fullname: str) -> str:
 
 
 def render(name: str, date_text: str, number: str, lay: dict | None = None, slug: str | None = None, event_title: str = "",
-           verify_url: str = "") -> Image.Image:
+           verify_url: str = "", person: int | None = None) -> Image.Image:
     lay = lay or layout(slug)
     tp = template_path(slug)
+    if tp.parent == ASSETS / "seasons":
+        return render_season(name, date_text, number, lay, tp, event_title, verify_url, person)
     img = _template(str(tp), tp.stat().st_mtime).copy()
     d = ImageDraw.Draw(img)
     size = int(lay["name_size"])
@@ -302,7 +321,153 @@ def render(name: str, date_text: str, number: str, lay: dict | None = None, slug
     return img
 
 
-def _draw_qr(img, d, lay: dict, data: str):
+# ─────────── встроенные сезоны ───────────
+
+@lru_cache(maxsize=1)
+def _palm_dots() -> list:
+    """Точки ладони (доли рамки), где видно оранжевую: без ростка, кончиков пальцев и запястья под землёй."""
+    abc = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
+    raw = (ASSETS / "seasons" / "hand.txt").read_text().strip()
+    out = []
+    for i in range(0, len(raw) - 430 * 3, 3):       # последние 430 точек — росток
+        v = (abc.index(raw[i]) << 12) | (abc.index(raw[i + 1]) << 6) | abc.index(raw[i + 2])
+        x, y = (v >> 9) / 511, (v & 511) / 511
+        if .04 < y < .88:
+            out.append((x, y))
+    return out
+
+
+def _name_font(name: str) -> str:
+    font = _font("s_name", 40)
+    blank = font.getmask("\uffff").getbbox(), font.getlength("\uffff")
+    known = all(c.isspace() or (font.getmask(c).getbbox(), font.getlength(c)) != blank for c in set(name))
+    return "s_name" if known else "s_name_cyr"
+
+
+def _name_lines(name: str, font) -> list:
+    """Имя в две строки: делим там, где длинная строка выходит короче всего."""
+    w = name.split()
+    if len(w) < 2:
+        return [name]
+    cuts = [(" ".join(w[:i]), " ".join(w[i:])) for i in range(1, len(w))]
+    return list(min(cuts, key=lambda c: max(font.getlength(c[0]), font.getlength(c[1]))))
+
+
+def _rich_lines(text: str, event: str, reg, bold, max_w: float) -> list:
+    """Строки из слов (слово, шрифт); название мероприятия жирное. Слово длиннее строки режем."""
+    words = []
+    for k, part in enumerate(text.split("{event}")):
+        if k:
+            words += [[w, bold] for w in event.split()] or [["", bold]]
+            if words and part[:1] and not part[0].isspace():          # «» и запятая прилипают к названию
+                head, _, part = part.partition(" ")
+                words[-1][0] += head
+        new = [[w, reg] for w in part.split()]
+        if k == 0 and new and "{event}" in text and not part[-1:].isspace():
+            glue = new.pop()[0]
+            event = glue + event
+        words += new
+    lines, line, width, space = [], [], 0, reg.getlength(" ")
+    for w, f in words:
+        while f.getlength(w) > max_w:
+            n = next(i for i in range(len(w), 0, -1) if f.getlength(w[:i]) <= max_w)
+            if line:
+                lines.append(line)
+                line, width = [], 0
+            lines.append([(w[:n], f)])
+            w = w[n:]
+        step = f.getlength(w) + (space if line else 0)
+        if line and width + step > max_w:
+            lines.append(line)
+            line, width, step = [], 0, f.getlength(w)
+        line.append((w, f))
+        width += step
+    return lines + ([line] if line else [])
+
+
+def render_season(name: str, date_text: str, number: str, lay: dict, tp: Path, event_title: str = "", verify_url: str = "",
+                  person: int | None = None) -> Image.Image:
+    """Встроенный сезонный сертификат. Координаты в макете — для 1754×1240, картинка вдвое больше (300 dpi)."""
+    img = _template(str(tp), tp.stat().st_mtime).copy()
+    k = img.width / 1754
+    d = ImageDraw.Draw(img)
+
+    def f(kind, size):
+        return _font(kind, max(1, round(size * k)))
+
+    def put(x, y, text, font, color):
+        d.text((x * k, y * k), text, font=font, fill=color, anchor="ls")
+
+    # имя: узбекские апострофы приводим к одному знаку, он есть в шрифте
+    for ch in "ʻʼ`‘'":
+        name = name.replace(ch, "’")
+    kind, size, max_w = _name_font(name), int(lay["name_size"]), lay["name_max_w"] * k
+    lines = _name_lines(name, f(kind, size))
+    while max(f(kind, size).getlength(ln) for ln in lines) > max_w and size > 12:
+        size -= 2
+    lead = size * 1.03
+    y = lay["name_y"] + (lead / 2 if len(lines) == 1 else 0)
+    for ln in lines:
+        put(lay["name_x"], y, ln, f(kind, size), lay["name_color"])
+        y += lead
+
+    if lay.get("event_show") and event_title:
+        size = int(lay["event_size"])
+        while f("s_bold", size).getlength(event_title) > lay["event_max_w"] * k and size > 14:
+            size -= 1
+        put(lay["event_x"], lay["event_y"], event_title, f("s_bold", size), lay["event_color"])
+
+    you_y = lay["body_y"]
+    if lay.get("body_show") and lay.get("body_text"):
+        size, event = int(lay["body_size"]), " ".join((event_title or "Yashil Qo'llar").split())
+        paras = [p.strip().lstrip("*").strip() for p in str(lay["body_text"]).split("\n") if p.strip()]
+        while True:
+            rows = [ln for p in paras for ln in _rich_lines(p, event, f("s_text", size), f("s_bold", size), lay["body_max_w"] * k)]
+            if len(rows) <= int(lay["body_lines"]) or size <= 16:
+                break
+            size -= 1
+        step, y = lay["body_line"] * size / lay["body_size"], lay["body_y"]
+        for row in rows:
+            x = lay["body_x"]
+            for word, font in row:
+                put(x, y, word, font, lay["body_color"])
+                x += (font.getlength(word) + f("s_text", size).getlength(" ")) / k
+            y += step
+        you_y = y
+
+    # оранжевая точка: у одного человека она на всех сертификатах на одном месте
+    dots = _palm_dots()
+    if person is None:
+        person = int(hashlib.md5(name.encode()).hexdigest()[:8], 16)
+    px, py = dots[person * 7919 % len(dots)]
+    cx, cy = PALM["x"] + px * PALM["w"], PALM["y"] + py * PALM["h"]
+    _disc(img, cx * k, cy * k, 13 * k, img.getpixel((round(1070 * k), round(420 * k))))
+    _disc(img, cx * k, cy * k, 9 * k, YOU)
+    y = you_y + 24
+    _disc(img, (lay["body_x"] + 9) * k, (y - 7) * k, 9 * k, YOU)
+    put(lay["body_x"] + 30, y, "This dot on the palm is you. Every dot is one volunteer.", f("s_text", 21), "#5B6662")
+
+    if date_text:
+        put(lay["date_x"], lay["date_y"], date_text, f("s_bold", lay["date_size"]), lay["date_color"])
+    if lay.get("show_number") and number:
+        put(lay["number_x"], lay["number_y"], number, f("s_bold", lay["number_size"]), lay["number_color"])
+    if lay.get("qr_show"):
+        scaled = {**lay, **{key: round(lay[key] * k) for key in ("qr_x", "qr_y", "qr_size")}}
+        _draw_qr(img, d, scaled, verify_url or f"{PUBLIC_URL}/c/v/", caption=f("s_text", 15))
+    return img
+
+
+def _disc(img, x: float, y: float, r: float, color):
+    """Круг со сглаженным краем (ImageDraw рисует ступеньками)."""
+    n = 2 * int(r + 2)
+    mask = Image.new("L", (n * 4, n * 4))
+    x0, y0 = int(x) - n // 2, int(y) - n // 2
+    ox, oy = (x - x0) * 4, (y - y0) * 4
+    ImageDraw.Draw(mask).ellipse((ox - r * 4, oy - r * 4, ox + r * 4, oy + r * 4), fill=255)
+    img.paste(Image.new("RGB", (n, n), color), (x0, y0), mask.resize((n, n), Image.LANCZOS))
+
+
+def _draw_qr(img, d, lay: dict, data: str, caption=None):
     """Небольшой QR на прозрачном фоне дизайна + подпись «Tekshirish · Verify»."""
     import qrcode
     size = int(lay["qr_size"])
@@ -313,8 +478,8 @@ def _draw_qr(img, d, lay: dict, data: str):
     mask = qr.make_image(fill_color="white", back_color="black").convert("L").resize((size, size), Image.NEAREST)
     ink = Image.new("RGB", (size, size), lay["qr_color"])
     img.paste(ink, (int(lay["qr_x"]), int(lay["qr_y"])), mask)
-    d.text((int(lay["qr_x"]) + size / 2, int(lay["qr_y"]) + size + 22), "Tekshirish · Verify",
-           font=_font("number", max(12, size // 9)), fill=lay["qr_color"], anchor="ms")
+    d.text((int(lay["qr_x"]) + size / 2, int(lay["qr_y"]) + size + (22 if caption is None else size // 6)), "Tekshirish · Verify",
+           font=caption or _font("number", max(12, size // 9)), fill=lay["qr_color"], anchor="ms")
 
 
 def _wrap(text: str, font, max_w: int) -> list:
@@ -357,12 +522,12 @@ def number_of(pp) -> str:
 def render_for(pp) -> Image.Image:
     date = timezone.localtime(pp.project.date).strftime("%d.%m.%Y") if pp.project.date else ""
     return render(display_name(pp.user.fullname), date, number_of(pp), slug=design_for(pp.project), event_title=pp.project.title,
-                  verify_url=verify_url(pp.id))
+                  verify_url=verify_url(pp.id), person=pp.user_id)
 
 
 def to_pdf(img: Image.Image) -> bytes:
     buf = BytesIO()
-    img.save(buf, "PDF", resolution=150.0, quality=92)
+    img.save(buf, "PDF", resolution=max(150.0, img.width / 11.693), quality=88)      # A4 при любом размере картинки
     return buf.getvalue()
 
 

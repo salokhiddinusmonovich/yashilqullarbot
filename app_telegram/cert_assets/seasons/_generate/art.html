@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Capr;src:url(../../fonts/Caprasimo-Regular.ttf)}
+@font-face{font-family:Onest;font-weight:500;src:url(../../fonts/Onest-500.ttf)}
+*{margin:0;box-sizing:border-box}
+body{width:1754px;height:1240px;position:relative;overflow:hidden;background:#f6f1e7;color:var(--ink);font:500 19px/1 Onest}
+body>*{position:absolute}
+canvas{left:0;top:0;width:1754px;height:1240px}
+.wm{left:92px;top:80px;width:232px;display:block}
+.partners{right:738px;top:92px;display:flex;align-items:center;gap:34px}
+h1{left:95px;top:292px;font:400 50px/1 Capr;letter-spacing:-.005em}
+h2{left:97px;top:356px;font:500 24px/1 Onest}
+h2,.lbl{color:#5b6662}
+.sign{top:1077px;font:500 20px/1 Onest;white-space:nowrap}
+</style>
+<script src="data.js"></script><script src="scene.js"></script>
+<canvas width="3508" height="2480"></canvas>
+<div class="partners"><img src="../src/btr.png" height="86"><img src="../src/ecoparty.png" height="92"><img src="../src/logo_uva.png" height="70"></div>
+<h1>Certificate of appreciation</h1><h2>Minnatdorchilik sertifikati</h2>
+<div class="lbl" style="left:97px;top:1112px">Date · Sana</div>
+<div class="lbl" style="left:268px;top:1112px">Number · Raqam</div>
+<img src="../src/signature_ink.png" style="left:468px;top:976px;height:88px">
+<div class="sign" style="left:452px">Abdulboriy Akbarov</div><div class="lbl" style="left:452px;top:1112px">Founder · Asoschi</div>
+<img src="../src/signature_salokhiddin.svg" style="left:654px;top:978px;width:200px">
+<div class="sign" style="left:662px">Salokhiddin Usmonov</div><div class="lbl" style="left:662px;top:1112px">Founder · Asoschi</div>
+<script>
+const s=new URLSearchParams(location.search).get('s')||'qish',c=SEASON[s];
+document.body.style.setProperty('--ink',c.ink);
+document.body.insertAdjacentHTML('beforeend',wordmark(c.ink,'#7db50f','#f6f1e7'));
+const g=document.querySelector('canvas').getContext('2d');g.scale(2,2);draw(g,s);
+</script>
