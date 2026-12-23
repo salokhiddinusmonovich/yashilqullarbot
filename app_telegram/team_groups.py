@@ -20,7 +20,8 @@ from pathlib import Path
 
 from django.conf import settings
 
-SECTIONS = ("brand_face", "coordinator", "mobilograph")
+SECTIONS = ("brand_face", "coordinator", "mobilograph")   # порядок = старшинство: кто в нескольких, показан в первом
+MIXED = "mixed"           # смешанная группа: раздел у каждого свой, основатель назначает в боте (team:role)
 
 
 def _r():
@@ -35,7 +36,7 @@ def groups() -> dict:
 
 
 def link(chat_id: int, title: str, section: str):
-    if section not in SECTIONS:
+    if section not in SECTIONS + (MIXED,):
         raise ValueError(section)
     _r().hset("team:groups", str(chat_id), json.dumps({"title": title, "section": section, "synced": 0}, ensure_ascii=False))
 
@@ -195,12 +196,61 @@ def tidy(name: str) -> str:
     return " ".join(w[:1].upper() + w[1:].lower() if w.isupper() or w.islower() else w for w in words)
 
 
+# ─────────── роль человека (для смешанных групп и для исправления вручную) ───────────
+
+def roles() -> dict:
+    """{tg_id: brand_face | coordinator | mobilograph | hide} — что основатель назначил человеку. Сильнее раздела группы."""
+    return {int(k): v for k, v in _r().hgetall("team:role").items()}
+
+
+def set_role(tg_id: int, role: str | None):
+    if role in SECTIONS or role == "hide":
+        _r().hset("team:role", str(tg_id), role)
+    else:
+        _r().hdel("team:role", str(tg_id))
+
+
+def guess(user) -> str | None:
+    """Подсказка, какую роль поставить: по роли в базе. Не применяется сама — только подсвечивает кнопку."""
+    from .models import TGUser
+    R = TGUser.Role
+    if user.role in (R.COORDINATOR, R.MAIN_COORDINATOR, R.HEAD_COORDINATOR):
+        return "coordinator"
+    if user.role == R.MOBILOGRAPH:
+        return "mobilograph"
+    return None
+
+
+def placement() -> dict:
+    """{tg_id: раздел} — где человек стоит на сайте. Назначенная роль важнее всего; иначе раздел обычной группы
+    (из нескольких — старший); кто только в смешанных группах и без роли — нигде, ждёт решения основателя."""
+    gs, rl = groups(), roles()
+    out = {}
+    for c, g in gs.items():
+        for tg in members(c):
+            if rl.get(tg) == "hide":
+                continue
+            sec = rl.get(tg) if rl.get(tg) in SECTIONS else (g["section"] if g["section"] in SECTIONS else None)
+            if sec and (tg not in out or SECTIONS.index(sec) < SECTIONS.index(out[tg])):
+                out[tg] = sec
+    return out
+
+
+def needs_role(chat_id: int | None = None) -> list:
+    """Люди из смешанных групп без назначенной роли: [(TGUser, подсказка)]. chat_id — только эта группа."""
+    gs, rl, top = groups(), roles(), _on_top()
+    ids = set().union(*[members(c) for c, g in gs.items() if g["section"] == MIXED and (chat_id is None or c == chat_id)])
+    ids -= set(rl)
+    return [(u, guess(u)) for u in _users(ids) if not (_is_on_top(u, top) or is_service(u) or u.tg_id in HIDDEN)]
+
+
 def sections() -> list:
     """[(раздел, [(TGUser, путь к фото), …]), …] — все три раздела, даже пустые."""
-    gs, ver, dec, top = groups(), verdicts(), forced(), _on_top()
-    out, seen = [], set()
-    for key in SECTIONS:                      # человек из нескольких групп показывается один раз, в первом разделе
-        ids = set().union(*[members(c) for c, g in gs.items() if g["section"] == key]) - seen
+    ver, dec, top = verdicts(), forced(), _on_top()
+    where = placement()
+    out = []
+    for key in SECTIONS:                      # человек из нескольких групп показывается один раз (см. placement)
+        ids = {tg for tg, sec in where.items() if sec == key}
         people = []
         for u in _users(ids):
             if _is_on_top(u, top) or is_service(u) or u.tg_id in HIDDEN:
@@ -208,7 +258,6 @@ def sections() -> list:
             photo = shown_photo(u, ver.get(u.tg_id), dec.get(u.tg_id))
             if photo:
                 people.append((u, photo))
-                seen.add(u.tg_id)
         people.sort(key=lambda p: (-p[0].balance, p[0].fullname.lower()))
         out.append((key, people))
     return out
@@ -218,7 +267,10 @@ def waiting() -> list:
     """Участники групп, которых не показываем из-за фото и по которым основатель ещё не решил: [(TGUser, причина)]."""
     ver, dec, top = verdicts(), forced(), _on_top()
     out = []
+    where = placement()
     for u in _users(all_members()):
+        if u.tg_id not in where:              # скрыт ролью или ждёт роли — фото пока не важно
+            continue
         v = ver.get(u.tg_id)
         if _is_on_top(u, top) or is_service(u) or u.tg_id in HIDDEN or not v or dec.get(u.tg_id) == "hide":
             continue

@@ -98,9 +98,9 @@ INSIDE[1] = "creator"
 say(1, "/jamoa"); check("birorta" in OUT[0][1], "/jamoa без групп — как подключить")
 chat["title"] = "Boshqa guruh"; botm(2, "left", "member"); check(not OUT, "не основатель добавил в чужую группу — бот молчит")
 chat["title"] = "Yashil Qo'llar - Andijon Koordinatorlar"; botm(2, "left", "member")
-check([o[0] for o in OUT] == [1] and len(cbs(OUT[0][2])) == 4, "админ-аккаунт добавил в группу Yashil Qo'llar — вопрос уходит основателю")
+check([o[0] for o in OUT] == [1] and len(cbs(OUT[0][2])) == 5 and f"tgl:mixed:" in " ".join(cbs(OUT[0][2])), "админ-аккаунт добавил в группу Yashil Qo'llar — вопрос уходит основателю")
 botm(2, "member", "left"); chat["title"] = "Koord <1>"
-botm(1, "left", "member"); check(OUT[0][0] == 1 and "&lt;1&gt;" in OUT[0][1] and "admin" not in OUT[0][1] and len(cbs(OUT[0][2])) == 4, "добавил основатель — вопрос «какая команда», админ не нужен")
+botm(1, "left", "member"); check(OUT[0][0] == 1 and "&lt;1&gt;" in OUT[0][1] and "admin" not in OUT[0][1] and len(cbs(OUT[0][2])) == 5, "добавил основатель — вопрос «какая команда», админ не нужен")
 cb(2, f"tgl:coordinator:{GID}"); check(not TG.groups() and "asoschi" in ALERTS[0], "раздел выбирает только основатель")
 BOT_ADMIN["v"] = False; cb(1, f"tgl:coordinator:{GID}")
 check("ro'yxatdan o'tgan: 6" in OUT[-1][1] and "Saytda: 2" in OUT[-1][1] and cbs(OUT[-1][2]) == ["tgr"], "выбрал раздел → сверка сразу, бот обычный участник (без админа), отчёт с числами")
@@ -120,11 +120,11 @@ INSIDE[10] = "error"; INSIDE[99] = "left"; asyncio.run(TS.sync_group(bot, GID));
 
 # ── спорные фото ──
 cb(2, "tgr"); check(not PHOTOS and not OUT, "проверять фото может только основатель")
-cb(1, "tgr"); check(len(PHOTOS) == 1 and "Bekzod" in PHOTOS[0][1] and "xira" in PHOTOS[0][1] and any("Rasmsiz" in o[1] and cbs(o[2]) == ["tgf:h:12"] for o in OUT), "карточка с причиной; без фото — только «не показывать»")
+cb(1, "tgr"); check(len(PHOTOS) == 1 and "Bekzod" in PHOTOS[0][1] and "xira" in PHOTOS[0][1] and any("Rasmsiz" in o[1] and cbs(o[2])[0] == "tgf:h:12" and "tgf:s:12" not in cbs(o[2]) for o in OUT), "карточка с причиной; без фото — только «не показывать»")
 cb(2, "tgf:s:11"); check("Bekzod" not in site(), "чужой не покажет")
 cb(1, "tgf:s:11"); check("Bekzod" in site(), "основатель показал с этим фото")
 bad.photo.save("new.png", ContentFile(pic(RED, (410, 500)))); check("Bekzod" not in site(), "человек сменил фото — разрешение больше не действует")
-say(1, "/jamoa @bek"); check(cbs(PHOTOS[0][2]) == ["tgf:s:11", "tgf:h:11"], "/jamoa @username — карточка")
+say(1, "/jamoa @bek"); check(cbs(PHOTOS[0][2])[:2] == ["tgf:s:11", "tgf:h:11"] and "tgp:mobilograph:11" in cbs(PHOTOS[0][2]), "/jamoa @username — карточка, можно выбрать раздел")
 cb(1, "tgf:h:10"); check("Aziza Karimova" not in site(), "скрыл → пропала")
 cb(1, "tgf:s:10"); check("Aziza Karimova" in site(), "вернул")
 say(1, "/jamoa"); check("<b>Koordinatorlar</b>: 2" in OUT[0][1] and "tgs" in cbs(OUT[0][2]), "/jamoa — сколько людей и кнопка обновления")
@@ -163,5 +163,22 @@ user(80, "Imronbek Ergashev", GREEN, username="imronbek_ergashev"); TG.set_membe
 cards = [m["fullname"] for m in Client().get("/team/").json()]
 check(imr.fullname not in cards and "Qahramonova  Nozanin" in cards, "убранной карточки нет в /team/, остальные на месте")
 check("Imronbek Ergashev" not in site() and TeamMemberYashilQullar.objects.filter(id=24).exists(), "через группу он не возвращается, запись цела")
+# ── смешанная группа: раздел у каждого свой ──
+MG = -5005; chat["id"] = MG; chat["title"] = "Yashil Qo'llar - Media Team"; botm(1, "left", "member")
+c1 = user(81, "Dilnoza Brand", GREEN); c2 = user(82, "Jasur Koord", GREEN, role="coordinator"); c3 = user(83, "Malika Mobi", GREEN)
+INSIDE.update({81: "member", 82: "member", 83: "member"}); cb(1, f"tgl:mixed:{MG}")
+asyncio.run(asyncio.sleep(0.5))
+cards = [o for o in OUT if o[2] and any(x.startswith("tgp:") for x in cbs(o[2]))]
+check(TG.groups()[MG]["section"] == TG.MIXED and {81, 82, 83} <= TG.members(MG), "«смешанная» — группа подключена, участники найдены")
+check(len(cards) >= 3 and not ({"Dilnoza Brand", "Jasur Koord", "Malika Mobi"} & set(site()) | set(site("brand_face")) | set(site("mobilograph"))),
+      "основателю карточки «кто это?», на сайте их пока нет")
+check(any("Jasur" in o[1] and any(b.text.startswith("💡") and "tgp:coordinator:82" == b.callback_data for r in o[2].inline_keyboard for b in r) for o in cards), "подсказка по роли в базе")
+cb(2, "tgp:brand_face:81"); check(81 not in TG.roles(), "не основатель роль не ставит")
+cb(1, "tgp:brand_face:81"); cb(1, "tgp:coordinator:82"); cb(1, "tgp:mobilograph:83"); asyncio.run(TS.check_photos(bot, [81, 82, 83]))
+check("Dilnoza Brand" in site("brand_face") and "Jasur Koord" in site() and "Malika Mobi" in site("mobilograph"), "после выбора — каждый в своём разделе")
+cb(1, "tgp:hide:83"); check("Malika Mobi" not in site("mobilograph"), "«не показывать» — убран")
+TG.set_member(GID, 82, True); TG.set_role(82, None); check("Jasur Koord" in site(), "без роли, но в обычной группе — раздел этой группы")
+TG.set_role(82, "brand_face"); check("Jasur Koord" in site("brand_face") and "Jasur Koord" not in site(), "роль сильнее группы, человек показан один раз")
+say(1, "/jamoa"); check(any("Aralash" in o[1] and any(b.callback_data == "tgm" for r in o[2].inline_keyboard for b in r) for o in OUT), "/jamoa показывает смешанные группы и кнопку «указать разделы»")
 print(f"OK: {ok} проверок")
 
