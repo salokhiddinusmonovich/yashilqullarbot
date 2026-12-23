@@ -287,8 +287,40 @@ def sections() -> list:
             if photo:
                 people.append((u, photo))
         people.sort(key=lambda p: (-p[0].balance, p[0].fullname.lower()))
+        people += [(m, m.photo) for m in manual() if m.section == key]
         out.append((key, people))
     return out
+
+
+# ─────────── добавленные вручную (без аккаунта в боте) ───────────
+# Фото и имя прислал сам основатель — значит, уже одобрено.
+
+def manual() -> list:
+    from types import SimpleNamespace
+    out = []
+    for k, v in sorted(_r().hgetall("team:manual").items(), key=lambda kv: int(kv[0])):
+        d = json.loads(v)
+        if (Path(settings.MEDIA_ROOT) / d["photo"]).exists():
+            out.append(SimpleNamespace(id=-int(k), mid=int(k), fullname=d["name"], region=d.get("region", ""),
+                                       photo=d["photo"], section=d["section"], balance=0))
+    return out
+
+
+def add_manual(name: str, section: str, photo_bytes: bytes, region: str = "") -> int:
+    if section not in SECTIONS:
+        raise ValueError(section)
+    r = _r()
+    mid = int(r.incr("team:manual:seq"))
+    rel = f"team_manual/{mid}.jpg"
+    dest = Path(settings.MEDIA_ROOT) / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(photo_bytes)
+    r.hset("team:manual", str(mid), json.dumps({"name": name.strip()[:80], "section": section, "region": region, "photo": rel}, ensure_ascii=False))
+    return mid
+
+
+def remove_manual(mid: int) -> bool:
+    return bool(_r().hdel("team:manual", str(mid)))
 
 
 def waiting() -> list:

@@ -461,6 +461,86 @@ async def photo_answer(message: types.Message):
         await _card(message.bot, boss, user, "", await lang_of(boss) or "uz")
 
 
+# ─────────── добавить в команду вручную: человек без аккаунта в боте ───────────
+
+def _manual_list_kb(people, lang):
+    kb = InlineKeyboardMarkup(row_width=1)
+    for m in people:
+        kb.add(Btn(f"🗑 {m.fullname} · {t(f'team_{m.section}', lang)}", callback_data=f"tgx:del:{m.mid}"))
+    return kb
+
+
+async def manual_start(message: types.Message):
+    """/jamoa_qosh — основатель присылает фото с именем в подписи, потом выбирает раздел."""
+    from app_telegram import team_groups as TG
+    from tgbot.services.lang import _aclient
+    if not await _founder(message.from_user.id):
+        return
+    lang = await lang_of(message.from_user.id) or "uz"
+    await _aclient().set(f"team:adding:{message.from_user.id}", "1", ex=1800)
+    people = await sync_to_async(TG.manual)()
+    await message.answer(t("team_man_how", lang), reply_markup=_manual_list_kb(people, lang) if people else None)
+
+
+async def _adding(message: types.Message) -> bool:
+    from tgbot.services.lang import _aclient
+    return bool(await _aclient().get(f"team:adding:{message.from_user.id}"))
+
+
+async def manual_photo(message: types.Message):
+    from tgbot.services.lang import _aclient
+    lang = await lang_of(message.from_user.id) or "uz"
+    name = (message.caption or "").strip()
+    if len(name) < 3:
+        await message.answer(t("team_man_need_name", lang))
+        return
+    buf = BytesIO()
+    await message.photo[-1].download(destination_file=buf)
+    import base64, json
+    await _aclient().set(f"team:adding:{message.from_user.id}",
+                         json.dumps({"name": name, "img": base64.b64encode(buf.getvalue()).decode()}), ex=1800)
+    from app_telegram.team_groups import SECTIONS
+    kb = InlineKeyboardMarkup(row_width=1)
+    for sec in SECTIONS:
+        kb.add(Btn(t(f"team_{sec}", lang), callback_data=f"tgx:sec:{sec}"))
+    await message.answer(t("team_man_which", lang, name=escape(name)), reply_markup=kb)
+
+
+async def manual_callback(call: types.CallbackQuery):
+    import base64, json
+    from django.core.cache import cache
+    from app_telegram import team_groups as TG
+    from tgbot.services.lang import _aclient
+    lang = await lang_of(call.from_user.id) or "uz"
+    if not await _founder(call.from_user.id):
+        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        return
+    _, act, arg = call.data.split(":")
+    if act == "del":
+        await sync_to_async(TG.remove_manual)(int(arg))
+        await sync_to_async(cache.delete)("team:groups")
+        await call.answer(t("team_man_removed", lang))
+        try:
+            await call.message.edit_reply_markup(_manual_list_kb(await sync_to_async(TG.manual)(), lang))
+        except exceptions.TelegramAPIError:
+            pass
+        return
+    raw = await _aclient().get(f"team:adding:{call.from_user.id}")
+    try:
+        d = json.loads(raw)
+    except (TypeError, ValueError):
+        await call.answer(t("team_man_expired", lang), show_alert=True)
+        return
+    await sync_to_async(TG.add_manual)(d["name"], arg, base64.b64decode(d["img"]))
+    await sync_to_async(cache.delete)("team:groups")
+    await _aclient().set(f"team:adding:{call.from_user.id}", "1", ex=1800)      # можно сразу следующего
+    await call.answer()
+    try:
+        await call.message.edit_text(t("team_man_added", lang, name=escape(d["name"]), section=t(f"team_{arg}", lang)))
+    except exceptions.TelegramAPIError:
+        pass
+
+
 async def reask_media_once(bot):
     """Разово после обновления (23.12.2026): про группы Media Team основатель получил старый вопрос без кнопки
     «Смешанная». Спрашиваем заново — только если бот в группе, а группа ещё не подключена."""
@@ -495,6 +575,9 @@ def register_team_groups(dp: Dispatcher):
     dp.register_callback_query_handler(review, text="tgr", state="*")
     dp.register_callback_query_handler(decide, lambda c: c.data.startswith("tgf:"), state="*")
     dp.register_callback_query_handler(roles_callback, text="tgm", state="*")
+    dp.register_message_handler(manual_start, commands=["jamoa_qosh"], chat_type=types.ChatType.PRIVATE, state="*")
+    dp.register_message_handler(manual_photo, _adding, chat_type=types.ChatType.PRIVATE, content_types=types.ContentTypes.PHOTO, state="*")
+    dp.register_callback_query_handler(manual_callback, lambda c: c.data.startswith("tgx:"), state="*")
     dp.register_message_handler(photo_ask_preview, commands=["rasm_sorash"], chat_type=types.ChatType.PRIVATE, state="*")
     dp.register_callback_query_handler(photo_ask_decide, lambda c: c.data.startswith("tph:"), state="*")
     dp.register_message_handler(photo_answer, _asked_for_photo, chat_type=types.ChatType.PRIVATE, content_types=types.ContentTypes.PHOTO, state="*")

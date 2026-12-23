@@ -209,11 +209,21 @@ check("Rasmi Yoq" in prev[1] and cbs(prev[2]) == ["tph:go", "tph:no"] and not [o
 say(2, "/rasm_sorash"); check(not OUT, "чужому — молчит")
 cb(1, "tph:no"); check(not [o for o in OUT if o[0] == 86] and not TG.photo_asked(86), "«Не сейчас» — никому")
 cb(1, "tph:go"); check(any(o[0] == 86 for o in OUT) and TG.photo_asked(86) and not any(o[0] == 85 for o in OUT), "«Отправить» — только тем, кого нет на сайте")
-async def fake_dl(self, destination_file=None, **k): open(destination_file, "wb").write(pic(GREEN))
+async def fake_dl(self, destination_file=None, **k):
+    (destination_file.write(pic(GREEN)) if hasattr(destination_file, "write") else open(destination_file, "wb").write(pic(GREEN)))
 types.PhotoSize.download = fake_dl
 go(message={"message_id": 3, "date": 1798000000, "chat": {"id": 86, "type": "private"}, "from": {"id": 86, "is_bot": False, "first_name": "R"},
             "photo": [{"file_id": "p86", "file_unique_id": "u86", "width": 800, "height": 800}]})
 asyncio.run(asyncio.sleep(0.3))
 check(TGUser.objects.get(tg_id=86).photo and not TG.photo_asked(86) and any(o[0] == 86 for o in OUT), "человек прислал фото → в профиле, спасибо")
 check(any(p[0] == 1 and "Rasmi Yoq" in p[1] for p in PHOTOS) and "Rasmi Yoq" not in site(approve=False), "основателю карточка, на сайт — только после «Показать»")
+# ── вручную, без аккаунта ──
+say(2, "/jamoa_qosh"); check(not OUT, "/jamoa_qosh — только основатель")
+say(1, "/jamoa_qosh"); check("qo'lda" in OUT[-1][1], "/jamoa_qosh — как добавить")
+go(message={"message_id": 4, "date": 1798000000, "chat": {"id": 1, "type": "private"}, "from": {"id": 1, "is_bot": False, "first_name": "B"},
+            "caption": "Xadicha Hamzaeva", "photo": [{"file_id": "p1", "file_unique_id": "u1", "width": 800, "height": 800}]})
+check(cbs(OUT[-1][2]) == ["tgx:sec:brand_face", "tgx:sec:coordinator", "tgx:sec:mobilograph"], "фото с именем → выбор раздела")
+cb(1, "tgx:sec:brand_face"); check("Xadicha Hamzaeva" in site("brand_face", approve=False), "добавлена на сайт сразу (фото прислал основатель)")
+mid = TG.manual()[0].mid; cb(2, f"tgx:del:{mid}"); check(TG.manual(), "убрать — только основатель")
+cb(1, f"tgx:del:{mid}"); check("Xadicha Hamzaeva" not in site("brand_face", approve=False), "убрал — пропала")
 print(f"OK: {ok} проверок")
