@@ -122,6 +122,7 @@ say(1, "/kuzat @some_nick"); check("02.03.2004" in OUT[-1][1], "дата уже 
 say(1, "/kuzat @nobody_here"); check(OUT[-1][1] == t("bday_watch_unknown", "uz", u="nobody_here"), "ника нет в базе — предупреждаем")
 say(1, "05.05.1999"); salo.refresh_from_db(); check(salo.birth_date == date(1999, 5, 5), "модератор тоже может ответить датой")
 
+BLOCKED.clear()
 async def not_member(bot_, tg, **k): return False
 S.check = not_member; mw = SubscriptionMiddleware()
 def gate(text, uid):
