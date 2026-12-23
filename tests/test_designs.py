@@ -66,6 +66,8 @@ for nm in ("Oy", "Abdulhamidxoʻja Abdurahmonqulovxoʻjayev Muhammadsolihbek oʻ
         assert all(im.getpixel((x, y)) == paper for x in range(190, 2000, 7) for y in range(1916, 1940, 3)), evn[:20]   # текст не доходит до подписей
 check(True, "длинные имена, кириллица и длинные названия не вылезают за поля")
 check(C._name_font("O’ktam G‘ulom") == "s_name" and C._name_font("Ўктам") == "s_name_cyr", "кириллице — свой шрифт, без пустых квадратов")
+check(C._plain("🚀 Toshkent | Plogging ♻️ 👨‍👩‍👧 №3") == "Toshkent | Plogging №3"
+      and cert(event="🚀 Plogging").tobytes() == cert(event="Plogging").tobytes(), "эмодзи из названия не печатаются пустыми квадратами")
 import zxingcpp
 vu = C.verify_url(pa.id)
 check(any(r.text == vu for r in zxingcpp.read_barcodes(C.render_for(pa).resize((1754, 1240)))), "QR читается и ведёт на проверку")

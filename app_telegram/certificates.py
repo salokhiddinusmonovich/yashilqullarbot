@@ -385,6 +385,14 @@ def _rich_lines(text: str, event: str, reg, bold, max_w: float) -> list:
     return lines + ([line] if line else [])
 
 
+def _plain(text: str) -> str:
+    """Без эмодзи («🚀 Plogging»): в шрифтах сертификата их нет, вышли бы пустые квадраты."""
+    import unicodedata
+    keep = "".join(c for c in text or "" if c in "№°" or not (unicodedata.category(c) in ("So", "Sk", "Cs", "Co", "Cn", "Cf") or "\ufe00" <= c <= "\ufe0f"
+                                                                or c == "\u20e3"))
+    return " ".join(keep.split())
+
+
 def render_season(name: str, date_text: str, number: str, lay: dict, tp: Path, event_title: str = "", verify_url: str = "",
                   person: int | None = None) -> Image.Image:
     """Встроенный сезонный сертификат. Координаты в макете — для 1754×1240, картинка вдвое больше (300 dpi)."""
@@ -399,8 +407,10 @@ def render_season(name: str, date_text: str, number: str, lay: dict, tp: Path, e
         d.text((x * k, y * k), text, font=font, fill=color, anchor="ls")
 
     # имя: узбекские апострофы приводим к одному знаку, он есть в шрифте
+    event_title = _plain(event_title)
     for ch in "ʻʼ`‘'":
         name = name.replace(ch, "’")
+    name = _plain(name) or "—"
     kind, size, max_w = _name_font(name), int(lay["name_size"]), lay["name_max_w"] * k
     lines = _name_lines(name, f(kind, size))
     while max(f(kind, size).getlength(ln) for ln in lines) > max_w and size > 12:
