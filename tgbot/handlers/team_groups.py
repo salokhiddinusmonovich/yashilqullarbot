@@ -113,7 +113,7 @@ async def set_role(call: types.CallbackQuery):
     await sync_to_async(TG.set_role)(int(tg), role)
     await call.answer(t("team_hidden", lang) if role == "hide" else t("team_role_set", lang, section=t(f"team_{role}", lang)))
     if role != "hide":
-        asyncio.create_task(TS.check_photos(call.bot, [int(tg)]))
+        asyncio.create_task(_then_card(call.bot, call.from_user.id, int(tg), lang))
     try:
         await call.message.edit_reply_markup(_role_kb(int(tg), lang, chosen=role))
     except exceptions.TelegramAPIError:
@@ -373,6 +373,94 @@ async def decide(call: types.CallbackQuery):
         pass
 
 
+async def _then_card(bot, boss: int, tg: int, lang: str):
+    """Раздел выбран — проверяем фото и сразу показываем его основателю: на сайт оно выйдет только после «Показать»."""
+    from app_telegram import team_groups as TG
+    from app_telegram.models import TGUser
+    await TS.check_photos(bot, [tg])
+    user = await sync_to_async(lambda: TGUser.objects.filter(tg_id=tg).first())()
+    if not user:
+        return
+    if await sync_to_async(TG.shown_photo)(user, (await sync_to_async(TG.verdicts)()).get(tg), (await sync_to_async(TG.forced)()).get(tg)):
+        return
+    await _card(bot, boss, user, "" if await sync_to_async(TG.sig)(user) else "none", lang)
+
+
+# ─────────── попросить у команды новое фото ───────────
+
+async def photo_ask_preview(message: types.Message):
+    """/rasm_sorash — основателю: текст, сколько человек и кто; отправка только по кнопке."""
+    from app_telegram import team_groups as TG
+    lang = await lang_of(message.from_user.id) or "uz"
+    if not await _founder(message.from_user.id):
+        return
+    people = await sync_to_async(TG.photo_targets)()
+    if not people:
+        await message.answer(t("team_ph_nobody", lang))
+        return
+    names = "\n".join(f"• {escape(u.fullname or '—')}" + (f" @{escape(u.username)}" if u.username else "") for u in people[:60])
+    if len(people) > 60:
+        names += "\n" + t("team_more", lang, n=len(people) - 60)
+    await message.answer(t("team_ph_preview", lang, n=len(people), names=names, text=t("team_ph_ask", lang)),
+                         reply_markup=InlineKeyboardMarkup(row_width=1).add(
+                             Btn(t("team_ph_go", lang, n=len(people)), callback_data="tph:go"),
+                             Btn(t("team_ph_no", lang), callback_data="tph:no")))
+
+
+async def photo_ask_decide(call: types.CallbackQuery):
+    from app_telegram import team_groups as TG
+    lang = await lang_of(call.from_user.id) or "uz"
+    if not await _founder(call.from_user.id):
+        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        return
+    await call.answer()
+    try:
+        await call.message.edit_reply_markup()
+    except exceptions.TelegramAPIError:
+        pass
+    if call.data != "tph:go":
+        await call.message.answer(t("team_ph_later", lang))
+        return
+    people, sent = await sync_to_async(TG.photo_targets)(), []
+    for u in people:
+        tl = await lang_of(u.tg_id) or "uz"
+        try:
+            await call.bot.send_message(u.tg_id, t("team_ph_ask", tl))
+            sent.append(u.tg_id)
+        except exceptions.TelegramAPIError:
+            pass
+        await asyncio.sleep(0.07)
+    await sync_to_async(TG.mark_photo_asked)(sent)
+    await call.message.answer(t("team_ph_sent", lang, n=len(sent), fail=len(people) - len(sent)))
+
+
+async def _asked_for_photo(message: types.Message) -> bool:
+    from app_telegram import team_groups as TG
+    return await sync_to_async(TG.photo_asked)(message.from_user.id)
+
+
+async def photo_answer(message: types.Message):
+    """Человек из команды прислал фото по нашей просьбе: ставим в профиль, основатель решает, выйдет ли оно на сайт."""
+    from django.conf import settings
+    from app_telegram import team_groups as TG
+    from app_telegram.models import TGUser
+    user = await sync_to_async(lambda: TGUser.objects.filter(tg_id=message.from_user.id).first())()
+    lang = await lang_of(message.from_user.id) or "uz"
+    if not user:
+        return
+    name = f"users_photos/user_{user.tg_id}_{int(message.date.timestamp())}.jpg"
+    dest = Path(settings.MEDIA_ROOT) / name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    await message.photo[-1].download(destination_file=str(dest))
+    user.photo = name
+    await sync_to_async(user.save)(update_fields=["photo"])
+    await sync_to_async(TG.photo_answered)(user.tg_id)
+    await message.answer(t("team_ph_thanks", lang))
+    await TS.check_photos(message.bot, [user.tg_id])
+    for boss in await _founders():
+        await _card(message.bot, boss, user, "", await lang_of(boss) or "uz")
+
+
 async def reask_media_once(bot):
     """Разово после обновления (23.12.2026): про группы Media Team основатель получил старый вопрос без кнопки
     «Смешанная». Спрашиваем заново — только если бот в группе, а группа ещё не подключена."""
@@ -407,4 +495,7 @@ def register_team_groups(dp: Dispatcher):
     dp.register_callback_query_handler(review, text="tgr", state="*")
     dp.register_callback_query_handler(decide, lambda c: c.data.startswith("tgf:"), state="*")
     dp.register_callback_query_handler(roles_callback, text="tgm", state="*")
+    dp.register_message_handler(photo_ask_preview, commands=["rasm_sorash"], chat_type=types.ChatType.PRIVATE, state="*")
+    dp.register_callback_query_handler(photo_ask_decide, lambda c: c.data.startswith("tph:"), state="*")
+    dp.register_message_handler(photo_answer, _asked_for_photo, chat_type=types.ChatType.PRIVATE, content_types=types.ContentTypes.PHOTO, state="*")
     dp.register_callback_query_handler(set_role, lambda c: c.data.startswith("tgp:"), state="*")

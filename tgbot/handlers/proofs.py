@@ -49,7 +49,7 @@ async def proof_start(message: types.Message, state: FSMContext):
         n = len(await sync_to_async(PF.all_proofs)("new"))
         if n:
             kb = InlineKeyboardMarkup().add(InlineKeyboardButton(t("proof_queue", n=n), callback_data="pfq"))
-    await cards.send(message, "shot", t("proof_intro", n=PF.PER_DAY, pts=PF.POINTS), kb, lang=current_lang.get(), pts=PF.POINTS)
+    await cards.send(message, "shot", t("proof_intro", pts=PF.POINTS), kb, lang=current_lang.get(), pts=PF.POINTS)
 
 
 async def photo_input(message: types.Message, guest_lang: str = None):

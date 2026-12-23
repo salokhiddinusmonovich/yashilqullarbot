@@ -30,7 +30,7 @@ from rest_framework import status, views
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from app_telegram import birth, certificates, cv, districts, impact, proofs, referrals, services, spots, waitlist, wrapped
+from app_telegram import birth, certificates, cv, dashboard, districts, impact, proofs, referrals, services, spots, waitlist, wrapped
 from app_telegram.models import TGUser, EcoProject, ProjectParticipation
 from app_telegram.telegram import send_in_background, is_channel_member
 from app_telegram.thumbs import thumb_url
@@ -309,6 +309,32 @@ class BootstrapView(_Auth):
 
     def get(self, request):
         return Response(bootstrap_data(request, request.user))
+
+
+class DashboardView(_Auth):
+    """GET /webapp/dashboard/ — личный кабинет: из чего баллы, место, по месяцам, что сделать дальше.
+    Отдельно от bootstrap, чтобы приложение открывалось так же быстро."""
+
+    def get(self, request):
+        return Response(dashboard.user_dashboard(request.user))
+
+
+class FeedbackView(_Auth):
+    """POST /webapp/events/<id>/rate/ { rating: 1..5, comment? } → { result: ok | already | not_allowed, dashboard }"""
+
+    def post(self, request, pk):
+        try:
+            rating = int(request.data.get("rating"))
+        except (TypeError, ValueError):
+            rating = 0
+        if not 1 <= rating <= 5:
+            return Response({"error": "rating"}, status=status.HTTP_400_BAD_REQUEST)
+        project = dashboard.rateable(request.user).filter(id=pk).first()
+        result = "not_allowed"
+        if project:
+            ok = dashboard.save_feedback(request.user, project, rating, str(request.data.get("comment") or ""))
+            result = "ok" if ok else "already"
+        return Response({"result": result, "dashboard": dashboard.user_dashboard(request.user)})
 
 
 class MeView(_Auth):

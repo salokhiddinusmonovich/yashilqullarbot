@@ -235,6 +235,13 @@ async def main():
     except Exception:
         logging.getLogger(__name__).exception("proof topup")
 
+    try:                                  # разово: кто уже на сайте — одобрен; новые фото дальше только через основателя
+        from app_telegram import team_groups as _TG
+        from asgiref.sync import sync_to_async as _s2a_tg
+        await _s2a_tg(_TG.approve_current_once)()
+    except Exception:
+        logging.getLogger(__name__).exception("team approve once")
+
     try:                                  # разово: заново спросить про Media Team с кнопкой «Смешанная»
         from tgbot.handlers.team_groups import reask_media_once
         await reask_media_once(bot)

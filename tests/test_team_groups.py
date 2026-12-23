@@ -90,7 +90,16 @@ botm = lambda by, old, new: moved(by, 123456, old, new, "my_chat_member")
 def cb(uid, data): go(callback_query={"id": "1", "from": {"id": uid, "is_bot": False, "first_name": "x"}, "chat_instance": "1", "data": data, "message": {"message_id": 1, "date": 0, "chat": {"id": uid, "type": "private"}}})
 def say(uid, text): go(message={"message_id": 1, "date": 0, "chat": {"id": uid, "type": "private"}, "from": {"id": uid, "is_bot": False, "first_name": "x"}, "text": text, "entities": [{"type": "bot_command", "offset": 0, "length": len(text.split()[0])}]})
 cbs = lambda kb: [b.callback_data for r in kb.inline_keyboard for b in r]
-def site(key="coordinator"):
+def approve_all():
+    """Основатель нажал «Показать» у всех, кого раньше пропускала автопроверка."""
+    ver, dec = TG.verdicts(), TG.forced()
+    for u in TG._users(TG.all_members() | set(TG.roles())):
+        p = TG._shown_by_robot(u, ver.get(u.tg_id))
+        if p and not dec.get(u.tg_id):
+            TG._r().hset("team:force", str(u.tg_id), f"show:{TG.sig(u)}" if p == u.photo.name else f"alt:{p}")
+
+def site(key="coordinator", approve=True):
+    if approve: approve_all()
     cache.clear(); r = Client().get("/team/groups/").json(); return {m["fullname"]: m for s in r["sections"] if s["key"] == key for m in s["members"]}
 
 # ── подключение ──
@@ -103,8 +112,9 @@ botm(2, "member", "left"); chat["title"] = "Koord <1>"
 botm(1, "left", "member"); check(OUT[0][0] == 1 and "&lt;1&gt;" in OUT[0][1] and "admin" not in OUT[0][1] and len(cbs(OUT[0][2])) == 5, "добавил основатель — вопрос «какая команда», админ не нужен")
 cb(2, f"tgl:coordinator:{GID}"); check(not TG.groups() and "asoschi" in ALERTS[0], "раздел выбирает только основатель")
 BOT_ADMIN["v"] = False; cb(1, f"tgl:coordinator:{GID}")
-check("ro'yxatdan o'tgan: 6" in OUT[-1][1] and "Saytda: 2" in OUT[-1][1] and cbs(OUT[-1][2]) == ["tgr"], "выбрал раздел → сверка сразу, бот обычный участник (без админа), отчёт с числами")
+check("ro'yxatdan o'tgan: 6" in OUT[-1][1] and "Saytda: 0" in OUT[-1][1] and cbs(OUT[-1][2]) == ["tgr"], "выбрал раздел → сверка сразу, бот обычный участник (без админа), отчёт с числами")
 botm(1, "member", "administrator"); check(not OUT, "потом дали админа — повторно не спрашивает")
+check(not site(approve=False), "новые фото без «Показать» основателя на сайт не выходят")
 s = site(); check(set(s) == {"Aziza Karimova", "Malika"}, "на сайте только с хорошим фото; основатель и оргкоманда не дублируются")
 check(set(s["Malika"]) == {"id", "fullname", "photo", "region"} and "team_groups/14_" in s["Malika"]["photo"], "плохое фото в анкете → взяли из профиля Telegram; лишних данных в API нет")
 check(not site("brand_face") and len(Client().get("/team/groups/").json()["sections"]) == 3, "остальные разделы пустые, но есть")
@@ -187,4 +197,23 @@ TGUser.objects.filter(tg_id__in=[hid.tg_id, noz.tg_id]).update(role="coordinator
 TGUser.objects.create(fullname="Telegramsiz", role="coordinator", region="samarkand")
 reg = [m["fullname"] for g in Client().get("/team/regional-overview/").json() for m in g["members"]]
 check(hid.fullname not in reg and {"Nozanin Qahramonova", "Telegramsiz"} <= set(reg), "скрытого нет и среди координаторов регионов, остальные на месте")
+# ── фото только после основателя + просьба прислать фото ──
+TG._r().delete("team:approve:20261223")
+newbie = user(85, "Nodira Yangi", GREEN); TG.set_member(GID, 85, True); asyncio.run(TS.check_photos(bot, [85]))
+check("Nodira Yangi" not in site(approve=False), "новичок с хорошим фото ждёт «Показать»")
+before = set(site(approve=False)); TG.approve_current_once(); check(set(site(approve=False)) >= before and "Nodira Yangi" in site(approve=False), "разовое одобрение тех, кого раньше пропускала автопроверка")
+check(TG.approve_current_once() == 0, "разовое одобрение — один раз")
+nophoto = user(86, "Rasmi Yoq"); TG.set_member(GID, 86, True)
+say(1, "/rasm_sorash"); prev = OUT[-1]
+check("Rasmi Yoq" in prev[1] and cbs(prev[2]) == ["tph:go", "tph:no"] and not [o for o in OUT if o[0] == 86], "/rasm_sorash — текст и список, никому не отправлено")
+say(2, "/rasm_sorash"); check(not OUT, "чужому — молчит")
+cb(1, "tph:no"); check(not [o for o in OUT if o[0] == 86] and not TG.photo_asked(86), "«Не сейчас» — никому")
+cb(1, "tph:go"); check(any(o[0] == 86 for o in OUT) and TG.photo_asked(86) and not any(o[0] == 85 for o in OUT), "«Отправить» — только тем, кого нет на сайте")
+async def fake_dl(self, destination_file=None, **k): open(destination_file, "wb").write(pic(GREEN))
+types.PhotoSize.download = fake_dl
+go(message={"message_id": 3, "date": 1798000000, "chat": {"id": 86, "type": "private"}, "from": {"id": 86, "is_bot": False, "first_name": "R"},
+            "photo": [{"file_id": "p86", "file_unique_id": "u86", "width": 800, "height": 800}]})
+asyncio.run(asyncio.sleep(0.3))
+check(TGUser.objects.get(tg_id=86).photo and not TG.photo_asked(86) and any(o[0] == 86 for o in OUT), "человек прислал фото → в профиле, спасибо")
+check(any(p[0] == 1 and "Rasmi Yoq" in p[1] for p in PHOTOS) and "Rasmi Yoq" not in site(approve=False), "основателю карточка, на сайт — только после «Показать»")
 print(f"OK: {ok} проверок")
