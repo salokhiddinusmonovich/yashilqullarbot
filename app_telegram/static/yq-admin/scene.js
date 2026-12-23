@@ -165,7 +165,7 @@
     groups.forEach((q, color) => { g.fillStyle = color; g.fill(q); });
     const taken = [];                                     // подпись, которая легла бы на соседнюю, прячем
     tags.forEach(([k, el]) => {
-      const [X, Y] = at(AT[k][0] - W0 / 2, AT[k][1] - H0 / 2, hill(k));
+      const [x, Y] = at(AT[k][0] - W0 / 2, AT[k][1] - H0 / 2, hill(k)), X = Math.min(x, w - el.offsetWidth / 2);
       el.style.transform = `translate(${X.toFixed(1)}px, ${(Y - 7).toFixed(1)}px) translate(-50%, -100%)`;
       el.classList.toggle("on", k === pick);
       if (el.classList.contains("minor")) return;

@@ -38,7 +38,7 @@ r.set("ref:by:12", 11); r.sadd("ref:list:11", 12)
 come(a, past); come(a, old); come(b, past); come(c, past, "approved"); come(b, empty, "approved")
 def shot(pid, u, status, pts, days):
     ts = int(time.time() - days * 86400)
-    r.hset(f"proof:{pid}", mapping={"uid": u.id, "tg": u.tg_id, "points": pts, "status": status, "created": ts})
+    r.hset(f"proof:{pid}", mapping={"uid": u.id, "tg": u.tg_id, "points": pts, "status": status, "created": ts, "photo": f"proofs/{pid}.jpg"})
     r.zadd("proof:all", {pid: ts}); r.zadd(f"proof:user:{u.id}", {pid: ts})
 shot(1, a, "approved", 30, 1); shot(2, a, "new", 30, 3); shot(3, a, "rejected", 30, 1)
 TGUser.objects.filter(pk=a.pk).update(balance=20 + 30 + referrals.BONUS + 7)          # 7 — «руками»
@@ -126,8 +126,8 @@ check(all(cl.get(reverse(P + n)).status_code == 200 for n in ("report", "certifi
 check(cl.get(f"/admin/app_telegram/tguser/{c.id}/delete/").status_code == 200, "страница удаления")
 helper = User.objects.create_user("helper", password="x", is_staff=True)
 hc = Client(); hc.force_login(helper)
-page = hc.get("/admin/").content.decode()
-check(reverse(P + "proofs") not in page and "/admin/app_telegram/tguser/" not in page, "без прав в меню нет чужих разделов")
+nav = hc.get("/admin/").context["yq_nav"]
+check(nav["groups"] == [] and nav["service"] == [] and nav["search"] == "", "без прав в меню нет чужих разделов")
 check('id="login-form"' in Client().get("/admin/login/").content.decode(), "страница входа")
 TGUser.objects.create(tg_id=77, fullname="Dono", region="Samarqand"); cache.clear()
 start = Client().get("/?lang=ru")
