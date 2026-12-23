@@ -36,6 +36,7 @@ T = {
     "f_updated": ("Yangilangan sana", "Дата обновления", "Updated"),
     "f_tg_id": ("Telegram ID", "Telegram ID", "Telegram ID"),
     "f_fullname": ("F.I.Sh", "ФИО", "Full name"),
+    "f_birth_date": ("Tug'ilgan sana", "Дата рождения", "Date of birth"),
     "f_age": ("Yosh", "Возраст", "Age"),
     "f_phone": ("Telefon", "Телефон", "Phone"),
     "f_username": ("Telegram username", "Telegram username", "Telegram username"),
@@ -323,6 +324,7 @@ T = {
     "usr_ledger": ("Oxirgi ballar", "Последние начисления", "Latest points"),
     "usr_none": ("Hali ball yo'q", "Баллов пока нет", "No points yet"),
     "src_event": ("Tadbirlar", "Мероприятия", "Events"), "src_shot": ("Skrinshotlar", "Скриншоты", "Screenshots"),
+    "src_birthday": ("Tug'ilgan kun", "День рождения", "Birthday"),
     "src_friend": ("Do'stlar", "Друзья", "Friends"), "src_spot": ("Iflos joylar", "Грязные места", "Dirty spots"),
     "src_other": ("Boshqa (qo'lda, eski qoidalar)", "Другое (вручную, старые правила)", "Other (manual, old rules)"),
 }

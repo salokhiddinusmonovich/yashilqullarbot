@@ -59,6 +59,12 @@ check(kinds == ["rate", "join", "profile", "shot", "friend"], f"следующи
 check(d["next"][0]["title"] == "Past" and d["next"][1]["title"] == "Soon" and d["next"][1]["n"] == 2, "оценить последнее, записаться на ближайшее")
 check([x["kind"] for x in D.user_dashboard(c)["next"]][0] == "region", "без региона — сначала указать регион")
 
+from tgbot.services.birthdays import POINTS as GIFT
+c.birth_date = (timezone.localdate() - timedelta(days=1)).replace(year=2008); c.save()
+y = (timezone.localdate() - timedelta(days=1)).year
+r.set(f"bday:gift:{y}:{c.id}", 1); TGUser.objects.filter(pk=c.pk).update(balance=GIFT); c.refresh_from_db()
+check(D.user_dashboard(c)["sources"] == [{"kind": "birthday", "count": 1, "points": GIFT}] and "age" not in D.missing_fields(c), "подарок на день рождения виден отдельно, дата заменяет возраст")
+
 cl = Client()
 check(cl.get("/webapp/dashboard/").status_code == 401, "без входа не отдаём")
 H = lambda u: {"HTTP_AUTHORIZATION": f"Bearer {CustomRefreshToken.for_user_obj(u).access_token}"}

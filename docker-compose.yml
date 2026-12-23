@@ -53,7 +53,8 @@ services:
     # (поля добавлялись вручную, см. sql/). Авто-migrate при старте мог уронить сайт или удалить
     # старые колонки. Миграции — только вручную, после бэкапа: docker compose exec web python manage.py migrate
     command: >
-      sh -c "python manage.py collectstatic --noinput &&
+      sh -c "python manage.py ensure_schema &&
+             python manage.py collectstatic --noinput &&
              gunicorn dj_ac.wsgi:application --bind 0.0.0.0:8000
                --workers 3 --threads 4 --timeout 120 --access-logfile -"
     depends_on:
@@ -76,7 +77,8 @@ services:
       - REDIS_PORT=6379
       - POSTGRES_HOST=db
       - DJANGO_SETTINGS_MODULE=dj_ac.settings
-    command: python bot.py
+    # ensure_schema — добавляет недостающие пустые колонки (app_telegram/schema.py), данные не трогает
+    command: sh -c "python manage.py ensure_schema && exec python bot.py"
     restart: always
     logging:            # логи контейнера не растут бесконечно (диск забивался)
       driver: json-file

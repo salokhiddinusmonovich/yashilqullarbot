@@ -3,7 +3,7 @@
 
 Только настоящие цифры из базы и Redis, ничего не дорисовываем. Новых колонок в базе нет.
 История баллов нигде не записывается, поэтому собираем её из того, за что баллы дают: мероприятия, скриншоты,
-друзья, грязные места. Чего так не объяснить (правки вручную, старые правила), честно показываем строкой «other»,
+друзья, дни рождения, грязные места. Чего так не объяснить (правки вручную, старые правила), честно показываем строкой «other»,
 и сумма всегда сходится с балансом.
 """
 import time
@@ -60,6 +60,23 @@ def _friends(user) -> list:
     return out
 
 
+def _birthdays(user) -> list:
+    """Подарки на день рождения (tgbot/services/birthdays.py): [(дата, баллы)]. Отметка о подарке живёт чуть больше года."""
+    if not user.birth_date:
+        return []
+    from tgbot.services.birthdays import POINTS
+    year, out = timezone.localdate().year, []
+    try:
+        for y in (year, year - 1):
+            if referrals._r().exists(f"bday:gift:{y}:{user.id}"):
+                b = user.birth_date
+                d = date(y, 3, 1) if (b.month, b.day) == (2, 29) and y % 4 else b.replace(year=y)
+                out.append((timezone.make_aware(datetime.combine(d, datetime.min.time())), POINTS))
+    except Exception:
+        return []
+    return out
+
+
 def ledger(user) -> list:
     """За что начислены баллы, новое сверху: [{kind, points, title, date}]."""
     rows = [{"kind": "event", "points": EVENT_POINTS, "title": title, "date": timezone.localtime(d)}
@@ -71,6 +88,7 @@ def ledger(user) -> list:
     rows += [{"kind": "shot", "points": p["points"], "title": "", "date": _day(int(p.get("decided_at") or 0) or p["created"])}
              for p in mine if p["status"] == "approved"]
     rows += [{"kind": "friend", "points": pts, "title": "", "date": d} for d, pts in _friends(user)]
+    rows += [{"kind": "birthday", "points": pts, "title": "", "date": d} for d, pts in _birthdays(user)]
     for s in spots.all_spots():
         if s.get("uid") == user.id:
             pts = (spots.POINTS_ACCEPTED if s.get("pts_acc") else 0) + (spots.POINTS_CLEANED if s.get("pts_clean") else 0)
@@ -94,10 +112,7 @@ def _place(user, regions=None) -> dict | None:
 def missing_fields(user) -> list:
     out = []
     for f in PROFILE_FIELDS:
-        v = getattr(user, f, None)
-        if f == "age":
-            v = v or getattr(user, "birth_date", None)
-        if not v:
+        if not (user.current_age if f == "age" else getattr(user, f)):
             out.append(f)
     return out
 
@@ -140,7 +155,7 @@ def user_dashboard(user) -> dict:
     today = timezone.localdate()
     rows = ledger(user)
     sources = []
-    for kind in ("event", "shot", "friend", "spot"):
+    for kind in ("event", "shot", "friend", "birthday", "spot"):
         part = [x for x in rows if x["kind"] == kind]
         if part:
             sources.append({"kind": kind, "count": len(part), "points": sum(x["points"] for x in part)})

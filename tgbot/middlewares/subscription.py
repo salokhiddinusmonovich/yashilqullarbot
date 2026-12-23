@@ -11,7 +11,7 @@ from aiogram.dispatcher.middlewares import BaseMiddleware
 
 from tgbot.keyboards.subscription import subscription_keyboard
 from tgbot.i18n import t
-from tgbot.services import subscription as sub
+from tgbot.services import birthdays, subscription as sub
 
 CHECK_CALLBACK = "check_subscription"
 
@@ -21,6 +21,8 @@ class SubscriptionMiddleware(BaseMiddleware):
         if message.chat.type != types.ChatType.PRIVATE or not message.from_user or message.from_user.is_bot:
             return
         if await sub.check(message.bot, message.from_user.id):
+            return
+        if await birthdays.was_asked_and_answers(message):      # сами спросили дату рождения — не теряем ответ
             return
         # запоминаем только ссылку С аргументом: повторный пустой /start не должен стереть ref_/qr_/login_
         if message.text and message.text.startswith("/start") and message.get_args():

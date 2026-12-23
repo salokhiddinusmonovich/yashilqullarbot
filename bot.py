@@ -45,6 +45,8 @@ from tgbot.services.cert_delivery import certificates_loop
 from tgbot.handlers.certs import register_certs
 from tgbot.handlers.impact import register_impact
 from tgbot.handlers.wrapped import register_wrapped
+from tgbot.handlers.birthdays import register_birthdays
+from tgbot.services.birthdays import birthdays_loop
 from tgbot.handlers.shot_only import register_shot_only
 from tgbot.handlers.spots import register_spots, register_spots_start
 from tgbot.handlers.proofs import register_proofs, register_proofs_start, register_proof_photo
@@ -94,6 +96,7 @@ def register_all_handlers(dp):
     # ── Работает ВСЕГДА, независимо от режима ──
     register_team_groups(dp)         # 👥 группы команды → раздел «Команда» на сайте, /jamoa (раньше ассистента групп)
     register_group_chat(dp)          # 💬 ассистент в группах (@yashilqollarchat) — ПЕРВЫМ: всё из групп только сюда
+    register_birthdays(dp)           # 🎂 ответ с датой рождения и рассылка вопроса — раньше режима скриншотов
     register_shot_only(dp)           # 📸 временно: в личке обычные люди могут только прислать скриншот (SHOT_ONLY=0 — вернуть бот)
     register_admin(dp)               # админ-панель — не относится к Mini App вообще
     register_spots_start(dp)         # t.me/<бот>?start=spot — «📍 Iflos joy» из Mini App (раньше общего /start)
@@ -215,6 +218,8 @@ async def main():
     asyncio.create_task(impact_prompt_loop(bot))
     # 🎁 Итоги года — 20 декабря всем, кто был на мероприятиях (tgbot/services/wrapped.py)
     asyncio.create_task(wrapped_loop(bot))
+    # 🎂 Дни рождения: поздравления, баллы, сообщение основателю (tgbot/services/birthdays.py)
+    asyncio.create_task(birthdays_loop(bot))
     try:                                  # разовая доплата 25 баллов @zenbaxa (23.12.2026), повторно не сработает
         from app_telegram import proofs as _pf
         from asgiref.sync import sync_to_async as _s2a

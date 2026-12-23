@@ -30,7 +30,7 @@ from rest_framework import status, views
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from app_telegram import certificates, cv, dashboard, impact, proofs, referrals, services, spots, waitlist, wrapped
+from app_telegram import birth, certificates, cv, dashboard, impact, proofs, referrals, services, spots, waitlist, wrapped
 from app_telegram.models import TGUser, EcoProject, ProjectParticipation
 from app_telegram.telegram import send_in_background, is_channel_member
 from app_telegram.thumbs import thumb_url
@@ -87,7 +87,8 @@ def _user_payload(request, user: TGUser, lang: str):
         # анкета — для экрана «Изменить профиль»
         "email": user.email,
         "phone": user.phone,
-        "age": user.age,
+        "age": user.current_age,
+        "birth_date": user.birth_date,
         "education_place": user.education_place,
         "experience": user.experience,
         # привязка к сайту
@@ -339,7 +340,7 @@ class MeView(_Auth):
     Ошибки: 400 {"errors": {поле: "required" | "invalid" | "taken" | "range"}}.
     Ответ — свежий bootstrap, чтобы приложение сразу обновило все экраны.
     """
-    FIELDS = ("fullname", "region", "phone", "email", "age", "education_place", "experience")
+    FIELDS = ("fullname", "region", "phone", "email", "birth_date", "age", "education_place", "experience")
 
     def patch(self, request):
         user, data, errors = request.user, request.data, {}
@@ -379,7 +380,15 @@ class MeView(_Auth):
             if "email" not in errors:
                 # None, а не "" — email unique, пустые строки у двух людей конфликтовали бы
                 user.email = v or None; changed.append("email")
-        if "age" in data:
+        if "birth_date" in data:
+            v = clean(data["birth_date"])
+            born = birth.parse(v) if isinstance(v, str) else None
+            if v and not born:
+                errors["birth_date"] = "invalid"
+            else:
+                user.birth_date = born; changed.append("birth_date")
+        # есть дата рождения — возраст считается от неё, присланное число не нужно
+        if "age" in data and not user.birth_date:
             v = data["age"]
             if v in (None, ""):
                 user.age = None; changed.append("age")
