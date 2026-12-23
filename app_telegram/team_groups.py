@@ -315,8 +315,8 @@ def photo_targets() -> list:
     ver, dec, top, rl = verdicts(), forced(), _on_top(), roles()
     out, where, wait = [], placement(), needs_role_ids()
     for u in _users(all_members() | set(rl)):
-        if rl.get(u.tg_id) == "hide" or _is_on_top(u, top) or is_service(u) or u.tg_id in HIDDEN:
-            continue
+        if rl.get(u.tg_id) == "hide" or dec.get(u.tg_id) == "hide" or _is_on_top(u, top) or is_service(u) or u.tg_id in HIDDEN:
+            continue                          # кого основатель убрал сам — не беспокоим
         if u.tg_id not in where and u.tg_id not in wait:
             continue
         if shown_photo(u, ver.get(u.tg_id), dec.get(u.tg_id)):
