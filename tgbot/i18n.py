@@ -218,6 +218,44 @@ TEXTS = {
         "ru": "👋 Привет, <b>{name}</b>! Добро пожаловать в семью @YashilQollar.",
         "en": "👋 Hi, <b>{name}</b>! Welcome to the @YashilQollar family.",
     },
+    # ── 🎂 дни рождения (tgbot/services/birthdays.py) ──
+    "bday_ask": {
+        "uz": "🎂 Salom! Tug'ilgan kuningiz qachon?\n\nShu yerga yozib yuboring, masalan: <code>15.03.2008</code>\nO'sha kuni bot sizni tabriklaydi va <b>{pts} ball</b> sovg'a qiladi 🎁\n\n<i>Sanani faqat jamoamiz ko'radi.</i>",
+        "ru": "🎂 Привет! Когда у вас день рождения?\n\nНапишите дату прямо сюда, например: <code>15.03.2008</code>\nВ этот день бот поздравит вас и подарит <b>{pts} баллов</b> 🎁\n\n<i>Дату видит только наша команда.</i>",
+        "en": "🎂 Hi! When is your birthday?\n\nJust write the date here as day.month.year, e.g. <code>15.03.2008</code>\nOn that day the bot will congratulate you and give you <b>{pts} points</b> 🎁\n\n<i>Only our team can see the date.</i>",
+    },
+    "bday_saved": {
+        "uz": "✅ Rahmat, yozib oldik: <b>{date}</b>.\nXato bo'lsa, sanani qaytadan yuboring.",
+        "ru": "✅ Спасибо, записали: <b>{date}</b>.\nЕсли ошиблись, просто пришлите дату ещё раз.",
+        "en": "✅ Thanks, saved: <b>{date}</b>.\nIf that's wrong, just send the date again.",
+    },
+    "bday_bad": {
+        "uz": "Sanani tushunmadim. Kun.oy.yil tartibida, yili bilan yozing, masalan: <code>15.03.2008</code>",
+        "ru": "Не получилось понять дату. Напишите день.месяц.год, вместе с годом, например: <code>15.03.2008</code>",
+        "en": "I couldn't read that date. Use day.month.year, including the year, e.g. <code>15.03.2008</code>",
+    },
+    "bday_greet": {
+        "uz": "🎉 <b>{name}, tug'ilgan kuningiz bilan!</b>\n\nSog'lik, omad va yam-yashil kunlar tilaymiz 🌿\nYashil Qo'llar jamoasidan sovg'a: <b>+{pts} ball</b> 🎁",
+        "ru": "🎉 <b>{name}, с днём рождения!</b>\n\nЗдоровья, удачи и зелёных дней 🌿\nПодарок от команды Yashil Qo'llar: <b>+{pts} баллов</b> 🎁",
+        "en": "🎉 <b>Happy birthday, {name}!</b>\n\nWe wish you health, luck and green days 🌿\nA gift from the Yashil Qo'llar team: <b>+{pts} points</b> 🎁",
+    },
+    "bday_owner": {
+        "uz": "🎂 <b>Bugun tug'ilgan kun:</b>\n{list}\n\nBot tabrikladi va {pts} balldan sovg'a qildi. Siz ham tabriklab qo'ying!",
+        "ru": "🎂 <b>Сегодня день рождения:</b>\n{list}\n\nБот поздравил и подарил по {pts} баллов. Поздравьте и вы!",
+        "en": "🎂 <b>Birthday today:</b>\n{list}\n\nThe bot congratulated them and gave {pts} points each. Say hi too!",
+    },
+    "bday_unreachable": {"uz": "bot yoza olmadi", "ru": "бот не смог написать", "en": "the bot couldn't message them"},
+    "bday_all_ask": {
+        "uz": "👆 Volontyorlarga shunday xabar boradi (har kimga o'z tilida).\nTug'ilgan kuni yozilmaganlar: <b>{n}</b>. Yuboramizmi?",
+        "ru": "👆 Так выглядит сообщение для волонтёров (каждому на его языке).\nБез даты рождения: <b>{n}</b>. Отправляем?",
+        "en": "👆 This is the message volunteers will get (each in their own language).\nWithout a birth date: <b>{n}</b>. Send it?",
+    },
+    "bday_all_none": {"uz": "Hamma tug'ilgan kunini yozgan yoki so'ralgan ✅", "ru": "Все уже написали дату или получили вопрос ✅", "en": "Everyone has given a date or been asked ✅"},
+    "bday_all_go": {"uz": "✅ Yuborish ({n})", "ru": "✅ Отправить ({n})", "en": "✅ Send ({n})"},
+    "bday_all_no": {"uz": "❌ Hozir emas", "ru": "❌ Не сейчас", "en": "❌ Not now"},
+    "bday_all_started": {"uz": "🚀 Yuborish boshlandi. Tugagach yozaman.", "ru": "🚀 Рассылка началась. Напишу, когда закончу.", "en": "🚀 Sending. I'll write when it's done."},
+    "bday_all_later": {"uz": "Yuborilmadi. Istalgan payt: /tugilgan_kun", "ru": "Не отправлено. Вернуться к этому: /tugilgan_kun", "en": "Not sent. Come back any time: /tugilgan_kun"},
+    "bday_all_done": {"uz": "✅ Yetkazildi: <b>{ok}</b>. Botni bloklagan: {fail}.", "ru": "✅ Доставлено: <b>{ok}</b>. Не дошло (заблокировали бота): {fail}.", "en": "✅ Delivered: <b>{ok}</b>. Not delivered (blocked the bot): {fail}."},
     "login_confirmed": {
         "uz": "✅ <b>Kirish tasdiqlandi!</b>\n\nSayt ochiq turgan oynaga qayting — siz allaqachon hisobingizdasiz.",
         "ru": "✅ <b>Вход подтверждён!</b>\n\nВернитесь на вкладку с сайтом — вы уже в аккаунте.",
