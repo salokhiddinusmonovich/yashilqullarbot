@@ -31,7 +31,7 @@ from PIL import Image
 from .spots import photo_url, save_jpeg  # noqa: F401 — фото храним так же
 
 ON = os.environ.get("PROOFS", "1") != "0"
-POINTS = int(os.environ.get("PROOF_POINTS", "5"))
+POINTS = int(os.environ.get("PROOF_POINTS", "30"))
 STATUSES = ("new", "approved", "rejected")
 PER_DAY = int(os.environ.get("PROOF_PER_DAY", "0"))   # 0 — без лимита (так с 22.12.2026)
 # Кто получает скриншоты и одобряет их: только эти ники (с 22.12.2026 — без остальных основателей)

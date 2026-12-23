@@ -3,7 +3,7 @@
 
 Пока включён, в личке с ботом у людей нет ни регистрации, ни меню: на /start и на любое сообщение
 бот просит прислать скриншот. Картинка идёт обычным путём скриншотов (tgbot/handlers/proofs.py):
-карточка ✅ / ❌ только модераторам из PROOF_MODERATORS (@salo_kh и @shahlo_zarifova), одобрили → +5 баллов.
+карточка ✅ / ❌ только модераторам из PROOF_MODERATORS (@salo_kh и @shahlo_zarifova), одобрили → +30 баллов.
 Кто не зарегистрирован, баллы получить не может: его картинка уходит модераторам просто для сведения.
 
 Модераторы пользуются ботом как обычно (/yakun, /yakun_hammaga, /jamoa…). Группы не затрагиваются.
@@ -23,9 +23,9 @@ log = logging.getLogger(__name__)
 ON = os.environ.get("SHOT_ONLY", "1") != "0"
 
 TEXT = {
-    "ask": {"uz": "📸 Storis skrinshotini shu yerga yuboring. Tasdiqlansa, <b>+5 ball</b> olasiz.",
-            "ru": "📸 Пришлите сюда скриншот сторис. После проверки получите <b>+5 баллов</b>.",
-            "en": "📸 Send a screenshot of your story here. Once approved, you get <b>+5 points</b>."},
+    "ask": {"uz": "📸 Storis skrinshotini shu yerga yuboring. Tasdiqlansa, <b>+30 ball</b> olasiz.",
+            "ru": "📸 Пришлите сюда скриншот сторис. После проверки получите <b>+30 баллов</b>.",
+            "en": "📸 Send a screenshot of your story here. Once approved, you get <b>+30 points</b>."},
     "guest": {"uz": "✅ Rahmat! Skrinshot jamoamizga yuborildi.", "ru": "✅ Спасибо! Скриншот отправлен нашей команде.",
               "en": "✅ Thanks! The screenshot was sent to our team."},
 }
