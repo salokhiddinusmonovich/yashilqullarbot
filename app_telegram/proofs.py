@@ -31,7 +31,9 @@ from PIL import Image
 from .spots import photo_url, save_jpeg  # noqa: F401 — фото храним так же
 
 ON = os.environ.get("PROOFS", "1") != "0"
-POINTS = int(os.environ.get("PROOF_POINTS", "30"))
+# 30 баллов за одобренный скриншот (решение основателя 23.12.2026). Старую переменную PROOF_POINTS из .env
+# (на сервере там могло остаться 5) больше не читаем: цена задаётся только здесь.
+POINTS = 30
 STATUSES = ("new", "approved", "rejected")
 PER_DAY = int(os.environ.get("PROOF_PER_DAY", "0"))   # 0 — без лимита (так с 22.12.2026)
 # Кто получает скриншоты и одобряет их: только эти ники (с 22.12.2026 — без остальных основателей)
@@ -237,3 +239,39 @@ def month_top(limit: int = 10, today=None) -> dict:
             a["points"] += p["points"]; a["count"] += 1; a["last"] = max(a["last"], p["created"])
     items = sorted(agg.values(), key=lambda a: (-a["points"], a["last"]))[:limit]
     return {"month": day.strftime("%Y-%m"), "items": [{k: a[k] for k in ("uid", "points", "count")} for a in items]}
+
+
+def topup_once_20261223() -> int:
+    """Разовая доплата (23.12.2026): основатель одобрил скриншот @zenbaxa по старой цене 5, пока сервер не обновился до 30.
+    Доплачиваем 25 один раз (флаг в Redis), только ему и только за одно последнее одобренное по 5 (за 3 дня). Возвращает, сколько доплачено."""
+    from django.db.models import F
+    from .models import TGUser
+    r = _r()
+    if not r.set("proof:topup:20261223", 1, nx=True):
+        return 0
+    u = TGUser.objects.filter(username__iregex=r"^@?zenbaxa$").first()
+    if not u:
+        return 0
+    paid = 0
+    for p in of_user(u.id, 100):                  # новые первыми: доплачиваем за одно, последнее одобренное по 5
+        if p["status"] == "approved" and int(r.hget(f"proof:{p['id']}", "points") or 0) == 5 and time.time() - p["created"] < 3 * 86400:
+            r.hset(f"proof:{p['id']}", "points", 30)
+            paid = 25
+            break
+    if paid:
+        TGUser.objects.filter(id=u.id).update(balance=F("balance") + paid)
+    import logging
+    logging.getLogger(__name__).warning("proof topup 20261223: @zenbaxa +%s", paid)
+    return paid
+
+
+def approved_at5_today() -> list:
+    """Для отчёта основателю: кто сегодня получил 5 за скриншот (присланные сегодня и одобренные). [(имя, ник, id скриншота)]"""
+    from .models import TGUser
+    day = timezone.localdate()
+    out = []
+    for p in all_proofs("approved"):
+        if int(_r().hget(f"proof:{p['id']}", "points") or 0) == 5 and timezone.localtime(timezone.datetime.fromtimestamp(p["created"], tz=timezone.utc)).date() == day:
+            u = TGUser.objects.filter(id=p["uid"]).first()
+            out.append((p.get("name") or "", (u.username or "") if u else "", p["id"]))
+    return out

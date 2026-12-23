@@ -1,7 +1,7 @@
 """📸 Skrinshot → ball: бот, админы, Mini App, админка."""
 import os, sys, asyncio, io, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"; os.environ["PROOF_MODERATORS"] = "a1,a2,shahlo_zarifova"; os.environ["PROOF_PER_DAY"] = "3"; os.environ["PROOF_POINTS"] = "5"
+os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"; os.environ["PROOF_MODERATORS"] = "a1,a2,shahlo_zarifova"; os.environ["PROOF_PER_DAY"] = "3"
 import django; django.setup()
 from django.conf import settings; settings.ALLOWED_HOSTS = ["*"]; settings.MEDIA_ROOT = tempfile.mkdtemp()
 from django.core.management import call_command
@@ -21,6 +21,7 @@ from aiogram import Bot, Dispatcher, types
 from aiogram.contrib.fsm_storage.memory import MemoryStorage
 from app_telegram.models import TGUser
 from app_telegram import proofs as PF
+PF.POINTS = 5  # проверки ниже написаны под 5; цена в проде — 30
 import app_telegram.admin as ADM; ADM.send_in_background = TT.send_in_background
 from API import webapp as W
 import bot as B

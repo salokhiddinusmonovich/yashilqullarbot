@@ -31,6 +31,8 @@ class Cfg:
 bot = Bot(token="123456:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"); bot["config"] = Cfg
 dp = Dispatcher(bot, storage=MemoryStorage())
 B.register_all_filters(dp); B.register_all_handlers(dp)
+def _png(c):
+    b = BytesIO(); Image.new('RGB', (300, 500), (c, 10, 200)).save(b, 'PNG'); return b.getvalue()
 ok = 0
 def check(c, m):
     global ok; assert c, m; ok += 1; print("  ✓", m)
@@ -67,4 +69,9 @@ for i in range(6): feed(700, photo=f"f{40 + i * 7}")
 check(len(PF.all_proofs("new")) == 6 and "+30" in OUT[-1][1], "лимита нет: 6 скриншотов за день — все на проверке")
 old = PF.all_proofs("new")[0]; PF._r().hset(f"proof:{old['id']}", "points", 5)
 check(PF.get(old["id"])["points"] == 30, "присланный ещё по 5 и не одобренный — теперь даст 30")
+zb = TGUser.objects.create(tg_id=950, fullname="Zen", username="zenbaxa", region="jizzakh")
+pz = PF.create(zb, __import__("io").BytesIO(b"").getvalue() or open(__file__, "rb").read()[:0] or _png(77), "")
+PF._r().hset(f"proof:{pz['id']}", mapping={"status": "approved", "points": 5}); TGUser.objects.filter(id=zb.id).update(balance=5)
+PF.topup_once_20261223(); PF.topup_once_20261223(); zb.refresh_from_db()
+check(zb.balance == 30 and PF.get(pz["id"])["points"] == 30 and vol.balance == 30, "@zenbaxa доплачено 25 ровно один раз, другим — нет")
 print(f"OK: {ok} проверок")

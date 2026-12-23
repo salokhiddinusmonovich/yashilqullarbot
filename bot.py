@@ -215,6 +215,17 @@ async def main():
     asyncio.create_task(impact_prompt_loop(bot))
     # 🎁 Итоги года — 20 декабря всем, кто был на мероприятиях (tgbot/services/wrapped.py)
     asyncio.create_task(wrapped_loop(bot))
+    try:                                  # разовая доплата 25 баллов @zenbaxa (23.12.2026), повторно не сработает
+        from app_telegram import proofs as _pf
+        from asgiref.sync import sync_to_async as _s2a
+        await _s2a(_pf.topup_once_20261223)()
+        if await _s2a(_pf._r().set)("proof:report:20261223", 1, nx=True):
+            rows = await _s2a(_pf.approved_at5_today)()
+            text = "📸 Bugun 5 ball bilan tasdiqlangan skrinshotlar (endi narx 30):\n" + ("\n".join(f"#{i} {n} @{u}" for n, u, i in rows) or "yo'q")
+            for tg in [m.tg_id for m in await _s2a(_pf.moderators_for)() if (m.username or "").lstrip("@").lower() == "salo_kh"]:
+                await bot.send_message(tg, text)
+    except Exception:
+        logging.getLogger(__name__).exception("proof topup")
 
     # 👥 Команда на сайте: новые фото — раз в полчаса, полная сверка групп — ночью (tgbot/services/team_sync.py)
     asyncio.create_task(team_loop(bot))
