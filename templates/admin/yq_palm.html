@@ -1,0 +1,10 @@
+{# Ладонь из точек, как на первом экране сайта. Рисует scene.js; fresh — сколько точек оранжевые (новые волонтёры). #}
+<div class="palm" data-count="{{ count|default:0 }}" data-fresh="{{ fresh|default:0 }}" aria-hidden="true">
+  <img src="{{ yq_mark }}" alt="">
+  <canvas></canvas>
+  {% if yq_festive %}<svg viewBox="0 0 626 894"><path d="M98 470Q300 610 520 452M150 650Q320 770 476 640" fill="none" stroke="#0a3b3e" stroke-width="4"/>
+    <path d="M332.0 -46.0L343.9 -18.4L373.8 -15.6L351.2 4.3L357.9 33.6L332.0 18.2L306.1 33.6L312.8 4.3L290.2 -15.6L320.1 -18.4Z" fill="#f3b52f" stroke="#f3b52f" stroke-width="9" stroke-linejoin="round"/>
+    <g class="glow" fill="#f3b52f"><circle cx="122" cy="499" r="11"/><circle cx="494" cy="483" r="11"/><circle cx="316" cy="721" r="11"/><circle cx="304" cy="549" r="11"/></g>
+    <g class="glow" fill="#e0482f"><circle cx="182" cy="528" r="11"/><circle cx="367" cy="539" r="11"/><circle cx="170" cy="676" r="11"/><circle cx="388" cy="706" r="11"/></g>
+    <g class="glow" fill="#fff3cf"><circle cx="243" cy="545" r="11"/><circle cx="430" cy="518" r="11"/><circle cx="244" cy="711" r="11"/><circle cx="457" cy="668" r="11"/></g></svg>{% endif %}
+</div>

@@ -15,3 +15,9 @@ def get_season(d: date | None = None) -> str:
     if m in (6, 7, 8):
         return "summer"
     return "autumn"
+
+
+def is_festive(d: date | None = None) -> bool:
+    """Новогодние дни, 20 декабря – 10 января: гирлянда и ладонь со звездой, как на сайте."""
+    d = d or date.today()
+    return (d.month == 12 and d.day >= 20) or (d.month == 1 and d.day <= 10)

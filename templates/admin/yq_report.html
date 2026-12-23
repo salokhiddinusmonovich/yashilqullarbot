@@ -1,33 +1,6 @@
 {% extends "admin/base_site.html" %}
 {% load yq %}
-{% block extrastyle %}{{ block.super }}
-<style>
-  .rep { max-width: 1200px; }
-  .rep-head h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 650; letter-spacing: -.02em; }
-  .rep-head p { margin: 0 0 18px; color: var(--body-quiet-color); }
-  .rep-form { display: grid; gap: 14px; padding: 18px; border-radius: 16px; background: var(--yq-card); border: 1px solid var(--hairline-color); margin-bottom: 20px; }
-  .rep-label { font-size: .85rem; font-weight: 600; color: var(--body-quiet-color); margin-bottom: 6px; }
-  .rep-seg { display: flex; flex-wrap: wrap; gap: 6px; }
-  .rep-seg input { display: none; }
-  .rep-seg label { padding: 8px 14px; border-radius: 99px; border: 1px solid var(--hairline-color); background: var(--body-bg); cursor: pointer; font-weight: 600; font-size: .85rem; }
-  .rep-seg input:checked + label { background: var(--primary); color: #fff; border-color: transparent; }
-  .rep-dates { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .rep-dates input, .rep-form select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--hairline-color); background: var(--body-bg); color: var(--body-fg); font-size: .9rem; }
-  .rep-btns { display: flex; gap: 10px; flex-wrap: wrap; }
-  .rep-btns button { padding: 10px 18px; border-radius: 999px; border: 0; font-weight: 600; cursor: pointer; font-size: .9rem; }
-  .rep-btns .show { background: var(--body-bg); color: var(--body-loud-color); border: 1px solid var(--hairline-color); }
-  .rep-btns .dl { background: var(--primary); color: #fff; }
-  .rep-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .rep-stat { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--hairline-color); background: var(--body-bg); }
-  .rep-stat b { display: block; font-size: 1.8rem; font-weight: 650; color: var(--body-loud-color); }
-  .rep-stat span { color: var(--body-quiet-color); font-size: .8rem; }
-  .rep-meta { margin-bottom: 14px; color: var(--body-quiet-color); }
-  .rep h2 { font-size: 1rem; margin: 22px 0 10px; }
-  .rep table { width: 100%; }
-  .rep .pct { font-weight: 600; color: var(--primary); }
-</style>
-{% endblock %}
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">⌂</a> › <a href="{% url 'admin:app_telegram_projectparticipation_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {% yq "rep_title" %}</div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% yq "nav_home" %}</a> › <a href="{% url 'admin:app_telegram_projectparticipation_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {% yq "rep_title" %}</div>{% endblock %}
 {% block content_title %}{% endblock %}
 {% block content %}
 <div class="rep">
@@ -68,7 +41,7 @@
 
   {% if events %}
   <h2>{% yq "rep_by_event" %}</h2>
-  <table>
+  <div class="scroll"><table class="cards">
     <thead><tr>{% for h in eheaders %}<th>{{ h }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% for e in events %}
@@ -77,12 +50,12 @@
         <td class="pct">{% if e.registered %}{% widthratio e.attended e.registered 100 %}%{% else %}—{% endif %}</td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% endif %}
 
   <h2>{% yq "rep_people" %}</h2>
   {% if parts %}
-  <table>
+  <div class="scroll"><table class="cards">
     <thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% for pp in parts %}
@@ -92,7 +65,7 @@
         <td>{{ pp.project.title }}</td><td>{{ pp.project.get_region_display }}</td><td>{{ pp.project.date|date:"d.m.Y" }}</td><td>{{ pp.user.balance }}</td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% if more %}<p class="rep-meta">{% yq "rep_more" n=more %}</p>{% endif %}
   {% else %}
   <p class="rep-meta">{% yq "rep_none" %}</p>

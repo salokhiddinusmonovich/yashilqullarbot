@@ -1,0 +1,6 @@
+{% load i18n %}
+{# Фильтр — кнопка с выпадающим списком над таблицей: «Регион: Все» #}
+<details class="flt{% for choice in choices %}{% if choice.selected and not forloop.first %} on{% endif %}{% endfor %}">
+  <summary>{{ title|capfirst }}{% for choice in choices %}{% if choice.selected and not forloop.first %}: <b>{{ choice.display }}</b>{% endif %}{% endfor %}</summary>
+  <ul>{% for choice in choices %}<li{% if choice.selected %} class="selected"{% endif %}><a href="{{ choice.query_string|iriencode }}">{{ choice.display }}</a></li>{% endfor %}</ul>
+</details>

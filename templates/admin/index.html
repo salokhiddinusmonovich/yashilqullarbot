@@ -1,105 +1,31 @@
 {% extends "admin/index.html" %}
-{% load i18n yq %}
-{# Дашборд на главной админки. Данные — dashboard_context() в app_telegram/admin.py (кэш 60 сек). #}
+{% load i18n static yq %}
+{# Главная админки. Данные — dashboard_context() в app_telegram/admin.py (кэш 60 сек), рисунки — static/yq-admin/scene.js. #}
 
-{# на главной — дашборд во всю ширину, без узкой колонки Django и боковой «Недавние действия» #}
+{% block extrahead %}<script src="{% static 'yq-admin/shapes.js' %}" defer></script>{{ block.super }}{% if yq_season != "winter" %}<script src="{% static 'yq-admin/scene.js' %}" defer></script>{% endif %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
 {% block coltype %}colM{% endblock %}
 {% block content_title %}{% endblock %}
 {% block sidebar %}{% endblock %}
 
-{% block extrastyle %}
-{{ block.super }}
-<style>
-  .dashboard #content { width: auto; max-width: 1240px; }
-  .dashboard #content-main { float: none; width: auto; }
-  .d-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin: 8px 0 32px; }
-  #content .d-top h1 { font-size: clamp(1.9rem, 3.4vw, 2.6rem); font-weight: 650; letter-spacing: -.035em; line-height: 1.05; margin: 0; }
-  .d-btns { display: flex; gap: 10px; flex-wrap: wrap; }
-  .d-btn:link, .d-btn:visited { padding: 12px 22px; border-radius: 999px; font-weight: 600; text-decoration: none; border: 1px solid var(--border-color); color: var(--body-loud-color); transition: background .15s; }
-  .d-btn:hover { background: var(--selected-bg); }
-  .d-btn.main:link, .d-btn.main:visited { background: var(--primary); color: var(--yq-on); border-color: transparent; }
-  .d-btn.main:hover { background: var(--default-button-hover-bg); }
-
-  .d-sub { margin: 8px 0 0; color: var(--body-quiet-color); }
-  .d-seg { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--yq-soft); margin: 0 0 20px; }
-  .d-seg a:link, .d-seg a:visited { padding: 8px 16px; border-radius: 999px; font-weight: 600; font-size: .85rem; color: var(--body-medium-color); text-decoration: none; }
-  .d-seg a[aria-current]:link, .d-seg a[aria-current]:visited { background: var(--yq-card); color: var(--body-loud-color); }
-  .d-kpi { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin: 0 0 20px; padding: 0; }
-  .d-kpi div { background: var(--yq-card); border: 1px solid var(--hairline-color); border-radius: 18px; padding: 16px 16px 14px; }
-  .d-kpi dt { font-size: .82rem; font-weight: 600; color: var(--body-medium-color); min-height: 2.6em; line-height: 1.3; }
-  .d-kpi dd { margin: 0; } .d-kpi .v { font-size: 1.9rem; font-weight: 650; letter-spacing: -.03em; line-height: 1.1; color: var(--body-loud-color); }
-  .d-kpi .c { margin-top: 6px; font-size: .78rem; color: var(--body-quiet-color); }
-  .d-kpi .up { color: var(--primary); font-weight: 600; } .d-kpi .down { color: var(--error-fg); font-weight: 600; }
-
-  .d-cols { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 56px; }
-  .d-sec { margin-bottom: 44px; }
-  #content .d-sec h2 { font-size: 1.2rem; font-weight: 650; letter-spacing: -.02em; margin: 0 0 6px; color: var(--body-loud-color); }
-  .d-row { display: grid; gap: 18px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--hairline-color); }
-  .d-ev { grid-template-columns: 52px 1fr auto; }
-  .d-date b { display: block; font-size: 1.7rem; font-weight: 650; letter-spacing: -.03em; line-height: 1; color: var(--body-loud-color); }
-  .d-date span, .d-mute { color: var(--body-quiet-color); font-size: .82rem; }
-  .d-ev a.t:link, .d-ev a.t:visited { font-size: 1rem; font-weight: 600; color: var(--body-loud-color); }
-  .d-warn { color: var(--error-fg); }
-  .d-bar { height: 4px; border-radius: 4px; background: var(--yq-soft); margin-top: 9px; overflow: hidden; }
-  .d-bar i { display: block; height: 100%; border-radius: 4px; background: var(--primary); }
-  .d-n { text-align: right; white-space: nowrap; } .d-n b { font-size: 1.05rem; font-weight: 600; color: var(--body-loud-color); }
-  .d-rec { grid-template-columns: 1fr auto; padding: 11px 0; } .d-rec > div { min-width: 0; }
-  .d-rec b { font-weight: 600; color: var(--body-loud-color); } .d-rec .d-mute { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .d-links { list-style: none; margin: 0; padding: 0; }
-  .d-links li { list-style: none; border-bottom: 1px solid var(--hairline-color); }
-  .d-links a:link, .d-links a:visited { display: flex; justify-content: space-between; padding: 12px 0; color: var(--body-loud-color); font-weight: 500; text-decoration: none; }
-  .d-links a::after { content: "→"; color: var(--body-quiet-color); transition: transform .2s; } .d-links a:hover { color: var(--primary); } .d-links a:hover::after { transform: translateX(4px); }
-  .d-reg { padding: 8px 0; } .d-reg p { display: flex; justify-content: space-between; margin: 0; padding: 0; } .d-reg b { font-weight: 600; }
-  .d-reg .d-bar { margin-top: 6px; }
-
-  .d-all { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 32px 40px; border-top: 1px solid var(--hairline-color); padding-top: 28px; }
-  #content .d-all h3 { margin: 0 0 8px; font-size: .82rem; font-weight: 500; color: var(--body-quiet-color); }
-  .d-all p { margin: 0; padding: 5px 0; display: flex; justify-content: space-between; gap: 10px; }
-  .d-all a:link, .d-all a:visited { color: var(--body-loud-color); font-weight: 500; } .d-all a:hover { color: var(--primary); }
-  .d-all a.add { color: var(--body-quiet-color); }
-  @media (max-width: 1100px) { .d-cols { grid-template-columns: 1fr; gap: 0; } .d-kpi { grid-template-columns: repeat(3, 1fr); } }
-  @media (max-width: 600px) { .d-kpi { grid-template-columns: 1fr 1fr; } .d-reg-t .x { display: none; } .d-seg { display: flex; } .d-seg a { flex: 1; text-align: center; padding-inline: 4px !important; } }
-  .d-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 40px; }
-  .d-card { background: var(--yq-card, var(--body-bg)); border: 1px solid var(--hairline-color); border-radius: 20px; padding: 20px 22px 16px; }
-  #content .d-card h2 { font-size: .95rem; font-weight: 600; margin: 0; color: var(--body-quiet-color); letter-spacing: 0; }
-  .d-card .big { font-size: 2rem; font-weight: 650; letter-spacing: -.03em; color: var(--body-loud-color); margin: 4px 0 14px; }
-  .d-card .big small { font-size: .85rem; font-weight: 500; color: var(--body-quiet-color); margin-left: 6px; }
-  .d-chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; margin-top: 18px; border-bottom: 1px solid var(--hairline-color); }
-  .d-chart i.z { opacity: .25; } .d-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: .75rem; color: var(--body-quiet-color); }
-  .d-chart > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; position: relative; }
-  .d-chart i { display: block; width: 100%; min-height: 3px; border-radius: 6px 6px 3px 3px; background: var(--primary); opacity: .85; transition: opacity .15s; }
-  .d-chart > div:hover i { opacity: 1; }
-  .d-chart > div:hover::after { content: attr(data-tip); position: absolute; bottom: 0; transform: translateY(calc(100% + 4px)); z-index: 2; white-space: nowrap; background: var(--body-loud-color); color: var(--body-bg); font-size: .75rem; padding: 3px 8px; border-radius: 6px; }
-  .d-chart span { font-size: .7rem; color: var(--body-quiet-color); }
-  .d-todo { margin: 0 0 20px; background: var(--yq-card); border: 1px solid var(--hairline-color); border-radius: 20px; padding: 20px 22px 8px; }
-  #content .d-todo h2 { font-size: 1.2rem; font-weight: 650; letter-spacing: -.02em; margin: 0 0 6px; color: var(--body-loud-color); }
-  .d-todo ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
-  .d-todo li { list-style: none; display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: start; padding: 14px 0; border-top: 1px solid var(--hairline-color); }
-  .d-todo .n { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 16px; display: inline-grid; place-items: center; justify-self: start; background: #b4532a; color: #fff; font-weight: 600; font-size: .88rem; box-sizing: border-box; }
-  .d-todo .t:link, .d-todo .t:visited { font-weight: 600; color: var(--body-loud-color); text-decoration: none; } .d-todo .t:hover { color: var(--primary); }
-  .d-todo .ev { display: block; font-size: .85rem; margin-top: 3px; }
-  .d-todo .ok { padding: 6px 0 14px; color: var(--primary); font-weight: 600; }
-  .d-fn { padding: 9px 0; } .d-fn p { display: flex; justify-content: space-between; margin: 0; padding: 0; gap: 10px; } .d-fn b { color: var(--body-loud-color); font-weight: 600; white-space: nowrap; } .d-fn .d-bar { margin-top: 6px; height: 8px; } .d-fn small { font-weight: 400; color: var(--body-quiet-color); margin-left: 6px; }
-  .d-reg-t { width: 100%; border-collapse: collapse; } .d-reg-t th { text-align: left; font-weight: 500; } .d-reg-t th, .d-reg-t td { padding: 10px 8px; background: none; }
-  .d-reg-t .r { text-align: right; font-variant-numeric: tabular-nums; } .d-reg-t th:first-child, .d-reg-t td:first-child { padding-left: 0; } .d-reg-t td b { font-weight: 600; color: var(--body-loud-color); }
-  @media (max-width: 900px) { .d-charts, .d-todo ul { grid-template-columns: 1fr; } }
-</style>
-{% endblock %}
-
 {% block content %}
 <div id="content-main">
 {% if yq %}
-  <div class="d-top">
-    <div>
+  <section class="hero">
+    {% if yq_season == "winter" %}<canvas class="hero-wood" data-wood="hero" aria-hidden="true"></canvas>{% endif %}
+    {% include "admin/yq_palm.html" with count=yq.users fresh=yq_fresh %}
+    {% if yq_season == "winter" %}<canvas class="drift" data-drift aria-hidden="true"></canvas>{% endif %}
+    <div class="hero-in">
+      <p class="hero-day">{% if yq_festive %}{% yq "wish" y=yq_newyear %}{% else %}{% now "j F" %}{% endif %}</p>
       <h1>{% yq "dash_hello" %}{% if user.first_name %}, {{ user.first_name }}{% endif %}</h1>
-      <p class="d-sub">{% yq "dash_all_users" n=yq.users %}{% if yq.feedback.n %}. {% yq "dash_fb" avg=yq.feedback.avg n=yq.feedback.n %}{% endif %}</p>
+      <p>{% yq "dash_all_users" n=yq.users %}.{% if yq.feedback.n %} {% yq "dash_fb" avg=yq.feedback.avg n=yq.feedback.n %}.{% endif %}</p>
+      <div class="hero-act">
+        <a class="btn" href="{% url 'admin:app_telegram_ecoproject_add' %}">{% yq "dash_add_event" %}</a>
+        <a class="btn soft" href="{% url 'admin:app_telegram_article_add' %}">{% yq "dash_add_post" %}</a>
+      </div>
+      {% if yq_fresh %}<p class="hero-note"><i></i>{% yq "dash_fresh" n=yq_fresh days=yq.days %}</p>{% endif %}
     </div>
-    <div class="d-btns">
-      <a class="d-btn main" href="{% url 'admin:app_telegram_ecoproject_add' %}">{% yq "dash_add_event" %}</a>
-      <a class="d-btn" href="{% url 'admin:app_telegram_article_add' %}">{% yq "dash_add_post" %}</a>
-      <a class="d-btn" href="https://www.yashilqollar.uz" target="_blank" rel="noopener">{% yq "dash_open_site" %}</a>
-    </div>
-  </div>
+  </section>
 
   <section class="d-todo">
     <h2>{% yq "dash_todo" %}</h2>
@@ -125,15 +51,32 @@
   <div class="d-charts">
     <div class="d-card">
       <h2>{% yq "dash_c_signups" %}</h2>
-      <div class="d-chart" role="img" aria-label="{% yq 'dash_c_signups' %}">{% for x in yq.signups %}<div data-tip="{{ x.tip }}: {{ x.n }}"><i class="{% if not x.n %}z{% endif %}" style="height: {{ x.h }}%"></i></div>{% endfor %}</div>
+      <div class="d-chart" role="img" aria-label="{% yq 'dash_c_signups' %}">{% for x in yq.signups %}<div data-tip="{{ x.tip }}: {{ x.n }}">{% if x.peak and x.n %}<b>{{ x.n }}</b>{% endif %}<i class="{% if not x.n %}z{% endif %}" style="height: {{ x.h }}%"></i></div>{% endfor %}</div>
       <div class="d-axis"><span>{{ yq.start|date:"d.m.Y" }}</span><span>{{ yq.end|date:"d.m.Y" }}</span></div>
     </div>
     <div class="d-card">
       <h2>{% yq "dash_c_visits" %}</h2>
-      <div class="d-chart" role="img" aria-label="{% yq 'dash_c_visits' %}">{% for x in yq.visits %}<div data-tip="{{ x.tip }}: {{ x.n }}"><i class="{% if not x.n %}z{% endif %}" style="height: {{ x.h }}%"></i></div>{% endfor %}</div>
+      <div class="d-chart" role="img" aria-label="{% yq 'dash_c_visits' %}">{% for x in yq.visits %}<div data-tip="{{ x.tip }}: {{ x.n }}">{% if x.peak and x.n %}<b>{{ x.n }}</b>{% endif %}<i class="{% if not x.n %}z{% endif %}" style="height: {{ x.h }}%"></i></div>{% endfor %}</div>
       <div class="d-axis"><span>{{ yq.start|date:"d.m.Y" }}</span><span>{{ yq.end|date:"d.m.Y" }}</span></div>
     </div>
   </div>
+
+  <section class="d-sec d-geo">
+    <h2>{% yq "dash_regions" %}</h2>
+    <p class="d-mute">{% yq "dash_map_hint" %}</p>
+    <div class="d-geo-in">
+      <div class="map" aria-hidden="true"><canvas></canvas>{{ yq_map|json_script:"yq-map" }}</div>
+      <div><table class="d-reg-t">
+          <thead><tr><th>{% yq "dash_r_region" %}</th><th class="r">{% yq "dash_r_people" %}</th><th class="r x">{% yq "dash_r_new" %}</th><th class="r x w">{% yq "dash_r_events" %}</th><th class="r">{% yq "dash_r_visits" %}</th><th class="r">{% yq "dash_r_last" %}</th></tr></thead>
+          <tbody>{% for r in yq.regions %}<tr data-region="{{ r.code }}">
+            <td><a href="{% url 'admin:app_telegram_tguser_changelist' %}?region__exact={{ r.code }}"><b>{{ r.name }}</b></a></td>
+            <td class="r">{{ r.people }}</td><td class="r x">{{ r.new }}</td><td class="r x w">{{ r.events }}</td><td class="r">{{ r.visits }}</td>
+            <td class="r{% if r.quiet %} d-warn{% endif %}"{% if r.quiet %} title="{% yq 'dash_r_quiet' %}"{% endif %}>{% if r.last %}{{ r.last|date:"d.m.y" }}{% else %}–{% endif %}</td>
+          </tr>{% endfor %}</tbody>
+        </table>
+        <p class="d-mute"><span class="d-warn">●</span> {% yq "dash_r_quiet" %}</p></div>
+    </div>
+  </section>
 
   <div class="d-cols">
     <div>
@@ -153,41 +96,17 @@
       </section>
 
       <section class="d-sec">
-        <h2>{% yq "dash_regions" %}</h2>
-        <table class="d-reg-t">
-          <thead><tr><th>{% yq "dash_r_region" %}</th><th class="r">{% yq "dash_r_people" %}</th><th class="r x">{% yq "dash_r_new" %}</th><th class="r x">{% yq "dash_r_events" %}</th><th class="r">{% yq "dash_r_visits" %}</th><th class="r">{% yq "dash_r_last" %}</th></tr></thead>
-          <tbody>{% for r in yq.regions %}<tr>
-            <td><a href="{% url 'admin:app_telegram_tguser_changelist' %}?region__exact={{ r.code }}"><b>{{ r.name }}</b></a></td>
-            <td class="r">{{ r.people }}</td><td class="r x">{{ r.new }}</td><td class="r x">{{ r.events }}</td><td class="r">{{ r.visits }}</td>
-            <td class="r{% if r.quiet %} d-warn{% endif %}"{% if r.quiet %} title="{% yq 'dash_r_quiet' %}"{% endif %}>{% if r.last %}{{ r.last|date:"d.m.y" }}{% else %}–{% endif %}</td>
-          </tr>{% endfor %}</tbody>
-        </table>
-        <p class="d-mute"><span class="d-warn">●</span> {% yq "dash_r_quiet" %}</p>
-      </section>
-
-      <section class="d-sec">
         <h2>{% yq "dash_recent" %}</h2>
         {% for r in yq_recent %}
         <div class="d-row d-rec">
           <div><b>{{ r.user.fullname }}</b><div class="d-mute">{{ r.project.title }}</div></div>
-          <div class="d-n"><span class="yq-badge" style="--c:{% if r.status == 'attended' %}#1f6b46{% elif r.status == 'rejected' %}#b4532a{% else %}#2e6b8a{% endif %}">{{ r.get_status_display }}</span><div class="d-mute">{{ r.applied_at|date:"d.m H:i" }}</div></div>
+          <div class="d-n"><span class="yq-badge" style="--c:var({% if r.status == 'attended' %}--yq-leaf{% elif r.status == 'rejected' %}--yq-clay{% else %}--yq-sky{% endif %})">{{ r.get_status_display }}</span><div class="d-mute">{{ r.applied_at|date:"d.m H:i" }}</div></div>
         </div>
         {% endfor %}
       </section>
     </div>
 
     <div>
-      <section class="d-sec">
-        <h2>{% yq "dash_quick" %}</h2>
-        <ul class="d-links">
-          <li><a href="{% url 'admin:app_telegram_projectparticipation_report' %}">{% yq "rep_title" %}</a></li>
-          <li><a href="{% url 'admin:app_telegram_projectparticipation_proofs' %}">{% yq "proofs_title" %}</a></li>
-          <li><a href="{% url 'admin:app_telegram_projectparticipation_spots' %}">{% yq "spots_title" %}</a></li>
-          <li><a href="{% url 'admin:app_telegram_projectparticipation_certificate' %}">{% yq "cert_title" %}</a></li>
-          <li><a href="{% url 'admin:app_telegram_projectparticipation_assistant' %}">{% yq "ai_title" %}</a></li>
-        </ul>
-        <p class="d-mute">{% yq "dash_bot_tip" %}</p>
-      </section>
       <section class="d-sec">
         <h2>{% yq "dash_funnel" %}</h2>
         <p class="d-mute">{% yq "dash_funnel_hint" %}</p>
@@ -204,13 +123,5 @@
   </div>
 {% endif %}
 
-  <div class="d-all">
-    {% for app in app_list %}
-    <div>
-      <h3>{{ app.name }}</h3>
-      {% for m in app.models %}<p>{% if m.admin_url %}<a href="{{ m.admin_url }}">{{ m.name }}</a>{% else %}<span>{{ m.name }}</span>{% endif %}{% if m.add_url %}<a class="add" href="{{ m.add_url }}" aria-label="+ {{ m.name }}">+</a>{% endif %}</p>{% endfor %}
-    </div>
-    {% endfor %}
-  </div>
 </div>
 {% endblock %}

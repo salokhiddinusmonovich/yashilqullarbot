@@ -523,6 +523,12 @@ class TGUserAdmin(admin.ModelAdmin):
     show_full_result_count = False
     exclude = ('age',)                      # возраст считается от даты рождения
     readonly_fields = ('current_age',)
+    fieldsets = (
+        (tr('fs_person'), {'fields': ('fullname', 'photo', 'birth_date', 'current_age', 'region', 'district', 'occupation', 'education_place', 'experience', 'bio')}),
+        (tr('fs_contacts'), {'fields': ('phone', 'username', 'email', 'tg_id')}),
+        (tr('fs_volunteer'), {'fields': ('role', 'balance')}),
+        (tr('fs_access'), {'fields': ('is_admin', 'is_tester', 'auth_provider', 'password')}),
+    )
 
     @admin.display(description=tr('f_age'))
     def current_age(self, obj):
@@ -617,7 +623,8 @@ class EcoProjectAdmin(admin.ModelAdmin):
 
     def get_fieldsets(self, request, obj=None):
         names = [f for f in self.get_fields(request, obj) if not f.startswith("res_")]
-        return [(None, {"fields": names}),
+        when = [f for f in ("date", "region", "location_name", "max_participants", "chat_link", "is_active") if f in names]
+        return [(tr('fs_about'), {"fields": [f for f in names if f not in when]}), (tr('fs_when'), {"fields": when}),
                 (tr('res_title'), {"fields": (("res_kg", "res_bags", "res_trees"),), "description": tr('res_hint')})]
 
     def save_model(self, request, obj, form, change):
@@ -906,6 +913,9 @@ def dashboard_context(days=30):
         "yq_periods": [(d, trn(f"dash_p{d}")) for d in dashboard.PERIODS],
         "yq_cards": [{**c, "title": trn(f"dash_k_{c['key']}"), "hint": trn(f"dash_k_{c['key']}_hint")} for c in data["cards"]],
         "yq_funnel": [{**s, "title": trn(f"dash_f_{s['key']}")} for s in data["funnel"]["steps"]],
+        "yq_map": {r["code"]: [r["name"], r["people"]] for r in data["regions"]},
+        "yq_newyear": (timezone.localdate() + timedelta(days=31)).year,
+        "yq_fresh": next((c["n"] for c in data["cards"] if c["key"] == "new"), 0),
         "yq_recent": list(ProjectParticipation.objects.select_related('user', 'project').order_by('-applied_at')[:6]),
     }
 
@@ -944,6 +954,19 @@ def _grouped_app_list(request, app_label=None):
     return groups
 
 
+_original_each_context = admin.site.each_context
+
+
+def _each_context_with_nav(request):
+    from . import admin_nav
+    ctx = _original_each_context(request)
+    if ctx.get("has_permission"):
+        ctx["yq_nav"] = admin_nav.build(request, ctx["available_apps"])
+    return ctx
+
+
+admin.site.enable_nav_sidebar = False          # своё меню: templates/admin/yq_nav.html
+admin.site.each_context = _each_context_with_nav
 admin.site.get_app_list = _grouped_app_list
 admin.site.index = _index_with_dashboard
 admin.site.site_header = "Yashil Qo'llar"

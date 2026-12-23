@@ -269,7 +269,9 @@ def _buckets(start: date, end: date) -> list:
 def _chart(per_day: dict, buckets: list) -> list:
     rows = [{"a": a, "b": b, "n": sum(n for d, n in per_day.items() if a <= d <= b)} for a, b in buckets]
     top = max([x["n"] for x in rows] + [1])
+    peak = next((x for x in rows if x["n"] == top), None)          # над самым высоким столбиком подписываем число
     for x in rows:
+        x["peak"] = x is peak
         x["h"] = round(100 * x["n"] / top)
         x["tip"] = f"{x['a']:%d.%m}" if x["a"] == x["b"] else f"{x['a']:%d.%m}–{x['b']:%d.%m}"
     return rows
@@ -354,7 +356,7 @@ def _top_people(start: date, end: date, shots: list, limit=6) -> list:
 def admin_dashboard(days: int = 30) -> dict:
     """Всё для главной страницы админки за последние days дней и сравнение с такими же днями до них. Кэш 60 сек."""
     days = days if days in PERIODS else 30
-    key = f"yq_admin_dashboard2:{days}"
+    key = f"yq_admin_dashboard3:{days}"
     data = cache.get(key)
     if data:
         return data

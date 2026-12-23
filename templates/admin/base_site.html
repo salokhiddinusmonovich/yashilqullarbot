@@ -1,200 +1,42 @@
 {% extends "admin/base.html" %}
-{% load i18n %}
-{# Тема админки: тот же стиль, что у сайта — кремовая бумага, Onest, один зелёный акцент, без теней и градиентов. #}
+{% load i18n static yq %}
+{# Каркас админки: меню слева, строка сверху, на телефоне панель снизу. Вид — static/yq-admin/admin.css, один на все страницы. #}
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Yashil Qo'llar{% endblock %}
 
-{% block extrahead %}
-{{ block.super }}
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="icon" type="image/svg+xml" href="{{ yq_season_logo }}">
+{% block dark-mode-vars %}
+{# до первой отрисовки, чтобы тёмная тема не мигала светлой. Своя кнопка темы вместо admin/js/theme.js #}
+<script>document.documentElement.dataset.theme = (() => { try { return localStorage.getItem("theme") === "dark" ? "dark" : "light"; } catch { return "light"; } })(); document.documentElement.dataset.season = "{{ yq_season }}";</script>
 {% endblock %}
 
-{% block extrastyle %}
-{{ block.super }}
-<style>
-  /* «авто» = светлая, как сайт; тёмная — только если выбрать переключателем в шапке */
-  :root, html[data-theme="light"], html[data-theme="auto"] {
-    color-scheme: light;
-    --yq-card: #fff; --yq-soft: #ede6d8; --yq-on: #fff; --yq-radius: 20px;
-    --primary: #1f6b46; --secondary: #154d32; --accent: #1f6b46; --primary-fg: #fff;
-    --body-fg: #2b2926; --body-bg: #f6f1e7; --body-quiet-color: #6e6a63; --body-medium-color: #4a4742; --body-loud-color: #141414;
-    --header-color: #6e6a63; --header-branding-color: #141414; --header-bg: #f6f1e7; --header-link-color: #141414;
-    --breadcrumbs-fg: #6e6a63; --breadcrumbs-link-fg: #4a4742; --breadcrumbs-bg: #f6f1e7;
-    --link-fg: #1f6b46; --link-hover-color: #154d32; --link-selected-fg: #1f6b46;
-    --hairline-color: rgba(20,20,20,.09); --border-color: rgba(20,20,20,.2);
-    --darkened-bg: #faf7f0; --selected-bg: #ede6d8; --selected-row: #f1f5ee;
-    --button-bg: #1f6b46; --button-fg: #fff; --button-hover-bg: #154d32; --default-button-bg: #1f6b46; --default-button-hover-bg: #154d32;
-    --close-button-bg: #6e6a63; --close-button-hover-bg: #4a4742;
-    --object-tools-bg: transparent; --object-tools-fg: #141414; --object-tools-hover-bg: #ede6d8;
-    --error-fg: #b4532a; --delete-button-bg: #b4532a; --delete-button-hover-bg: #93411f;
-    --message-success-bg: #e4ede2; --message-warning-bg: #f6ead0; --message-error-bg: #f5ddd2;
-    --font-family-primary: "Onest", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  html[data-theme="dark"] {
-    color-scheme: dark;
-    --yq-card: #1e1c18; --yq-soft: #26231e; --yq-on: #10140f;
-    --primary: #7fb894; --secondary: #a9cdb6; --accent: #7fb894; --primary-fg: #10140f;
-    --body-fg: #e9e4d9; --body-bg: #161411; --body-quiet-color: #a09a8d; --body-medium-color: #c9c3b6; --body-loud-color: #f7f3ea;
-    --header-color: #a09a8d; --header-branding-color: #f7f3ea; --header-bg: #161411; --header-link-color: #e9e4d9;
-    --breadcrumbs-fg: #a09a8d; --breadcrumbs-link-fg: #c9c3b6; --breadcrumbs-bg: #161411;
-    --link-fg: #a9cdb6; --link-hover-color: #cfe5d7; --link-selected-fg: #a9cdb6;
-    --hairline-color: rgba(247,243,234,.09); --border-color: rgba(247,243,234,.2);
-    --darkened-bg: #26231e; --selected-bg: #26231e; --selected-row: #24261f;
-    --button-bg: #7fb894; --button-fg: #10140f; --button-hover-bg: #a9cdb6; --default-button-bg: #7fb894; --default-button-hover-bg: #a9cdb6;
-    --close-button-bg: #3a362f; --close-button-hover-bg: #4a453c;
-    --object-tools-bg: transparent; --object-tools-fg: #e9e4d9; --object-tools-hover-bg: #26231e;
-    --error-fg: #e39a7d; --delete-button-bg: #8f3f20; --delete-button-hover-bg: #a54c2a;
-    --message-success-bg: #1d2a21; --message-warning-bg: #2f2818; --message-error-bg: #35201a;
-  }
+{% block extrahead %}{{ block.super }}
+<link rel="icon" type="image/svg+xml" href="{{ yq_season_logo }}">
+<script src="{% static 'yq-admin/admin.js' %}" defer></script>
+{% if yq_season == "winter" %}<script src="{% static 'yq-admin/scene.js' %}" defer></script>{% endif %}
+{% endblock %}
 
-  /* основа */
-  body { font-family: var(--font-family-primary); font-size: .9rem; line-height: 1.5; -webkit-font-smoothing: antialiased; }
-  a:link, a:visited { text-underline-offset: 3px; }
-  h1, h2, h3 { letter-spacing: -.015em; }
-  #content > h1, #content h1:first-child { font-size: 1.75rem; font-weight: 650; letter-spacing: -.025em; color: var(--body-loud-color); margin: 0 0 22px; }
-  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+{# подключаем последним: после стилей самой Django и её мобильных правил #}
+{% block responsive %}
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="{% static 'admin/css/responsive.css' %}">
+<link rel="stylesheet" href="{% static 'yq-admin/admin.css' %}">
+{% block pagestyle %}{% endblock %}
+{% endblock %}
 
-  /* шапка: без цветной плашки, та же бумага, что и страница */
-  #header { padding: 16px 32px; align-items: center; border-bottom: 1px solid var(--hairline-color); }
-  #branding h1 { font-size: 1.05rem; font-weight: 650; letter-spacing: -.01em; margin: 0; }
-  #header #branding h1 a:link, #header #branding h1 a:visited { color: var(--body-loud-color); }
-  #branding h1 a { display: inline-flex; align-items: center; gap: 12px; }
-  .yq-logo { width: 38px; height: 38px; flex-shrink: 0; }
-  .yq-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  #user-tools { margin-left: auto; padding: 0; font-size: .82rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
-  #user-tools strong { font-weight: 600; color: var(--body-loud-color); }
-  #user-tools a, #logout-form button { border-bottom: 0; text-transform: none; letter-spacing: 0; }
-  #user-tools a:hover, #logout-form button:hover { color: var(--primary); margin: 0; padding: 0; }
-  div.breadcrumbs { padding: 14px 32px 0; font-size: .82rem; }
-  .yq-lang { display: inline-flex; gap: 14px; margin-left: 20px; vertical-align: middle; }
-  .yq-lang form { display: contents; }
-  .yq-lang button { background: none; border: 0; padding: 2px 0; color: var(--body-quiet-color); font: 500 .8rem var(--font-family-primary); cursor: pointer; border-bottom: 1.5px solid transparent; }
-  .yq-lang button:hover { color: var(--body-loud-color); }
-  .yq-lang button[aria-current="true"] { color: var(--body-loud-color); border-bottom-color: var(--primary); }
-
-  /* боковое меню */
-  #nav-sidebar { background: var(--body-bg); border-right: 1px solid var(--hairline-color); padding: 18px 14px 0; box-shadow: none; }
-  .toggle-nav-sidebar { background: var(--body-bg); border-right: 1px solid var(--hairline-color); box-shadow: none; }
-  #nav-sidebar .module { background: none; border: 0; border-radius: 0; margin-bottom: 18px; overflow: visible; }
-  #nav-sidebar .module table { width: 100%; border-collapse: separate; border-spacing: 0 1px; }
-  #nav-sidebar .module caption { background: none; border: 0; padding: 0 10px 6px; font-size: .78rem; }
-  #nav-sidebar .module caption a.section:link, #nav-sidebar .module caption a.section:visited { color: var(--body-quiet-color); font-weight: 500; }
-  #nav-sidebar .module caption a { text-transform: none; letter-spacing: 0; }
-  #nav-sidebar .module th, #nav-sidebar .module td { border: 0; padding: 7px 10px; background: none; font-size: .88rem; }
-  #nav-sidebar .module th { border-radius: 10px 0 0 10px; } #nav-sidebar .module td { border-radius: 0 10px 10px 0; text-align: right; }
-  #nav-sidebar .module th a:link, #nav-sidebar .module th a:visited { color: var(--body-fg); font-weight: 500; }
-  #nav-sidebar .module tr:hover > * { background: var(--darkened-bg); }
-  #nav-sidebar .module tr.current-model > * { background: var(--selected-bg); }
-  #nav-sidebar .module tr.current-model th a { font-weight: 600; color: var(--body-loud-color); }
-  #nav-sidebar .addlink { font-size: 0; opacity: 0; transition: opacity .15s; }
-  #nav-sidebar tr:hover .addlink, #nav-sidebar .addlink:focus { opacity: .7; }
-  #nav-sidebar #nav-filter { border-radius: 999px; padding: 7px 14px; background: var(--yq-card); border: 1px solid var(--hairline-color); width: 100%; box-sizing: border-box; margin: 0 0 16px; }
-
-  /* карточки и таблицы */
-  #content { padding: 26px 32px 56px; }
-  #content .module, #changelist .changelist-form-container, .inline-group { background: var(--yq-card); border: 1px solid var(--hairline-color); border-radius: var(--yq-radius); overflow: hidden; }
-  .inline-group .module, .inline-group fieldset.module { border: 0; border-radius: 0; }
-  #content .module h2, #content .module caption, .inline-group h2 { background: none; color: var(--body-loud-color); font-weight: 600; font-size: 1rem;
-    padding: 18px 22px 12px; text-transform: none; letter-spacing: -.01em; }
-  thead th, #result_list thead th { background: none !important; color: var(--body-quiet-color); font-weight: 500; font-size: .8rem; text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--hairline-color); }
-  #result_list thead th a:link, #result_list thead th a:visited { color: var(--body-quiet-color); }
-  td, th { padding: 12px 14px; border-bottom-color: var(--hairline-color); vertical-align: middle; font-size: .88rem; }
-  .row1, .row2, tbody tr:nth-child(odd), tbody tr:nth-child(even), #nav-sidebar tr:nth-child(even) { background: none; }
-  #result_list { width: 100%; }
-  #result_list th a:link, #result_list th a:visited { color: var(--body-loud-color); font-weight: 600; }
-  #result_list tbody tr:hover { background: var(--darkened-bg); }
-  #content #changelist.module { background: none; border: 0; border-radius: 0; overflow: visible; }
-  .main, .main > .content, #changelist .changelist-form-container { min-width: 0; }
-  #changelist .results { overflow-x: auto; } #result_list .field-phone, #result_list .field-created_at, #result_list .field-date { white-space: nowrap; }
-  #changelist .actions, .paginator { background: none; border-color: var(--hairline-color); padding: 14px; color: var(--body-quiet-color); }
-  #changelist #toolbar { background: none; border: 0; padding: 16px; margin: 0; }
-  #changelist #toolbar form input#searchbar { min-width: 280px; height: 42px; padding: 0 16px; border-radius: 999px !important; }
-  #changelist #toolbar form input[type=submit], #changelist .actions .button { height: 42px; padding: 0 20px; box-shadow: none; }
-  #changelist .actions select { height: 42px; } #changelist .xfull, .change-list .toplinks { padding: 0 16px 12px !important; }
-  #content #changelist-filter { background: none; border: 0; }
-  #changelist-filter h2 { background: none; color: var(--body-loud-color); font-weight: 600; font-size: .95rem; text-transform: none; letter-spacing: 0; padding: 4px 12px 10px; border: 0; }
-  #changelist-filter details { border-bottom: 1px solid var(--hairline-color); }
-  #changelist-filter li a { color: var(--body-medium-color); }
-  #changelist-filter li.selected { border-left-color: var(--primary); }
-  #changelist-filter li.selected a { color: var(--primary) !important; font-weight: 600; }
-  .change-list ul.toplinks { background: none; border: 0; padding: 0 14px 10px; }
-
-  /* поля и кнопки */
-  input[type=text], input[type=password], input[type=email], input[type=url], input[type=number], input[type=tel], input[type=date],
-  .vTextField, .vURLField, .vDateField, .vTimeField, textarea, select, .select2-container--admin-autocomplete .select2-selection {
-    border-radius: 12px !important; border: 1px solid var(--border-color); padding: 9px 13px; background: var(--yq-card); color: var(--body-fg); font-family: inherit; }
-  select { height: auto; min-height: 40px; }
-  .select2-container--admin-autocomplete .select2-selection--single { height: 40px !important; padding: 5px 6px; }
-  input:focus, textarea:focus, select:focus { border-color: var(--primary); outline: none; }
-  .form-row { padding: 16px 22px; border-bottom-color: var(--hairline-color); }
-  .form-row label, .aligned label { font-weight: 500; color: var(--body-medium-color); }
-  .required label, label.required { font-weight: 600; color: var(--body-loud-color); }
-  .help, p.help { color: var(--body-quiet-color); font-size: .8rem; }
-  .button, input[type=submit], input[type=button], .submit-row input, a.button, .submit-row a.deletelink, .submit-row a.closelink, button.button {
-    border-radius: 999px !important; font-weight: 600; font-size: .88rem; padding: 11px 22px; height: auto; line-height: 1.2; transition: background .15s; }
-  .button.default, input[type=submit].default { text-transform: none; }
-  #content .submit-row, body .submit-row { background: none; border: 0; padding: 18px 0 0; margin: 0; gap: 10px; }
-  .submit-row input:not(.default), #changelist .actions .button, #toolbar input[type=submit] { background: transparent; color: var(--body-loud-color); border: 1px solid var(--border-color); }
-  .submit-row input:not(.default):hover, #changelist .actions .button:hover, #toolbar input[type=submit]:hover { background: var(--selected-bg); }
-  .object-tools a:link, .object-tools a:visited { border-radius: 999px; padding: 9px 18px; font-weight: 600; font-size: .85rem; text-transform: none; letter-spacing: 0; border: 1px solid var(--border-color); }
-  .object-tools a.addlink:link, .object-tools a.addlink:visited { background: var(--primary); color: var(--yq-on); border-color: transparent; }
-  .object-tools a.addlink:hover { background: var(--default-button-hover-bg); }
-  ul.messagelist { padding: 0; } ul.messagelist li { border-radius: 14px; margin: 0 32px 8px; padding: 13px 18px 13px 48px; background-position: 18px 15px; }
-
-  /* то, что рисует admin.py */
-  .yq-badge { display: inline-flex; align-items: center; gap: 7px; font-size: .85rem; white-space: nowrap; color: var(--body-fg); }
-  .yq-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
-  .yq-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center; }
-  .yq-avatar--empty { background: var(--yq-soft); color: var(--body-medium-color); font-weight: 600; }
-  .yq-thumb { display: block; object-fit: cover; border-radius: 10px; background: var(--yq-soft); }
-
-  /* вход */
-  body.login { background: var(--body-bg); }
-  body.login #container { width: 400px; max-width: calc(100vw - 32px); min-width: 0; margin: 12vh auto 0; background: none; border: 0; box-shadow: none; overflow: visible; }
-  body.login #header { height: auto; padding: 0 0 26px; justify-content: center; border: 0; background: none; }
-  body.login #branding h1 { font-size: 1.35rem; } body.login .yq-logo { width: 54px; height: 54px; } body.login .theme-toggle { display: none; }
-  body.login #content { padding: 32px; background: var(--yq-card); border: 1px solid var(--hairline-color); border-radius: 28px; }
-  body.login .form-row { padding: 0 0 16px; border: 0; } body.login .form-row input { width: 100%; box-sizing: border-box; padding: 12px 14px; }
-  body.login .form-row label { display: block; padding: 0 0 6px; line-height: 1.4; }
-  body.login .submit-row { padding: 6px 0 0; margin: 0; }
-  body.login .submit-row input { width: 100%; margin: 0; padding: 14px; background: var(--primary); color: var(--yq-on); border: 0; }
-  body.login .submit-row input:hover { background: var(--default-button-hover-bg); }
-
-  @media (max-width: 767px) {
-    #header { padding: 14px 16px; } #content { padding: 18px 16px 40px; } div.breadcrumbs { padding: 12px 16px 0; }
-    ul.messagelist li { margin: 0 16px 8px; } .yq-lang { margin: 8px 0 0; } .form-row { padding: 14px 16px; }
-    #toolbar #searchbar { min-width: 0; }
-  }
-</style>
+{% block header %}
+{% include "admin/yq_icons.html" %}
+{% if yq_nav %}
+{% include "admin/yq_nav.html" %}
+<header class="top">
+  <a class="top-brand" href="{% url 'admin:index' %}"><img src="{{ yq_season_logo }}" alt="" width="38" height="38">Yashil Qo'llar</a>
+  {% if yq_nav.search %}<form class="find" action="{{ yq_nav.search }}" role="search"><svg class="ic"><use href="#i-search"/></svg><input type="search" name="q" placeholder="{% yq 'nav_search' %}" aria-label="{% yq 'nav_search' %}"></form>{% endif %}
+  {% include "admin/yq_lang.html" %}
+  <button type="button" class="mode" data-mode aria-label="{% yq 'nav_theme' %}" title="{% yq 'nav_theme' %}"><svg class="ic sun"><use href="#i-sun"/></svg><svg class="ic moon"><use href="#i-moon"/></svg></button>
+</header>
+{% if yq_festive %}<div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>{% endif %}
+{% endif %}
 {% endblock %}
 
 {# заголовок страницы: «Блог», а не «Выберите Публикация для изменения» #}
 {% block content_title %}{% if cl %}<h1>{{ cl.opts.verbose_name_plural|capfirst }}</h1>{% elif original %}<h1>{{ original }}</h1>{% elif add %}<h1>{{ opts.verbose_name|capfirst }}</h1>{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block content_subtitle %}{% endblock %}
-
-{% block branding %}
-<h1 id="site-name">
-  <a href="{% url 'admin:index' %}">
-    <span class="yq-logo"><img src="{{ yq_season_logo }}" alt=""></span>
-    <span>Yashil Qo'llar</span>
-  </a>
-</h1>
-{% if user.is_anonymous %}{% include "admin/color_theme_toggle.html" %}{% endif %}
-{% endblock %}
-
-{% block nav-global %}
-{% get_current_language as LANG %}
-<div class="yq-lang" role="group" aria-label="Language">
-  <form action="{% url 'set_language' %}" method="post">
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button name="language" value="uz" {% if LANG == 'uz' %}aria-current="true"{% endif %}>UZ</button>
-    <button name="language" value="ru" {% if LANG == 'ru' or LANG == 'ru-ru' %}aria-current="true"{% endif %}>RU</button>
-    <button name="language" value="en" {% if LANG == 'en' %}aria-current="true"{% endif %}>EN</button>
-  </form>
-</div>
-{% endblock %}

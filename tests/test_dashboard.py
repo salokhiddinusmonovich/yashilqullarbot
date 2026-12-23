@@ -116,4 +116,20 @@ resp = cl.post(url, form)
 check(resp.status_code == 302 and impact.get(past.id)["kg"] == 12.5 and impact.get(past.id)["bags"] == 4, "итоги мероприятия из админки, введённое в боте цело")
 cache.clear()
 check("noresult" not in {x["key"] for x in D.admin_dashboard(30)["todo"]}, "после итогов дело пропало из списка")
+
+# ── вид админки: меню, свои страницы, вход, стартовая ──
+from django.urls import reverse
+home = cl.get("/admin/").content.decode()
+P = "admin:app_telegram_projectparticipation_"
+check(all(reverse(P + n) in home for n in ("report", "certificate", "proofs", "spots", "assistant")), "все свои страницы есть в меню")
+check(all(cl.get(reverse(P + n)).status_code == 200 for n in ("report", "certificate", "proofs", "spots", "assistant")), "и все открываются")
+check(cl.get(f"/admin/app_telegram/tguser/{c.id}/delete/").status_code == 200, "страница удаления")
+helper = User.objects.create_user("helper", password="x", is_staff=True)
+hc = Client(); hc.force_login(helper)
+page = hc.get("/admin/").content.decode()
+check(reverse(P + "proofs") not in page and "/admin/app_telegram/tguser/" not in page, "без прав в меню нет чужих разделов")
+check('id="login-form"' in Client().get("/admin/login/").content.decode(), "страница входа")
+TGUser.objects.create(tg_id=77, fullname="Dono", region="Samarqand"); cache.clear()
+start = Client().get("/?lang=ru")
+check(start.context["stats"]["regions"] == 1 and "/api/docs/" not in start.content.decode(), "стартовая: регион, вписанный руками, не прибавляет регионов")
 print(f"OK: {ok} проверок")
