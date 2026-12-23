@@ -9,6 +9,9 @@ from app_telegram import birth
 from tgbot.i18n import t
 from tgbot.services import birthdays as BD
 from . import shot_only
+from .link_account import ask_if_registered
+from .register import _user, offer
+from ..keyboards import reply
 
 
 @sync_to_async
@@ -26,13 +29,28 @@ async def _is_date(message: types.Message) -> bool:
     return await _registered(message.from_user.id)
 
 
+async def _date_from_stranger(message: types.Message) -> bool:
+    return bool(birth.parse(message.text)) and not await shot_only._for_people(message) and not await _registered(message.from_user.id)
+
+
+async def on_stranger_date(message: types.Message):
+    """Друг переслал вопрос, а человека в базе нет: дату спросит анкета, начинаем её."""
+    await ask_if_registered(message)
+
+
 async def on_date(message: types.Message):
     born = birth.parse(message.text)
     if not born:
         await message.answer(t("bday_bad"))
         return
     await BD.save_date(message.from_user.id, born)
-    await message.answer(t("bday_saved", date=born.strftime("%d.%m.%Y")))
+    text = t("bday_saved", date=born.strftime("%d.%m.%Y"))
+    if await shot_only._for_people(message):
+        await message.answer(text)
+    else:
+        # обычный режим: возвращаем меню (его убирал режим скриншотов) и предлагаем заполнить остальное
+        await message.answer(text, reply_markup=await reply.main_menu(message.from_user.id))
+        await offer(message, await _user(message.from_user.id))
     await BD.tell_if_watched(message.bot, message.from_user.id, message.from_user.username, born)
 
 
@@ -81,3 +99,4 @@ def register_birthdays(dp: Dispatcher):
     # у людей мог остаться незаконченный шаг прежнего бота — в режиме скриншотов он ответу не мешает
     dp.register_message_handler(on_date, shot_only._for_people, _is_date, chat_type=types.ChatType.PRIVATE, content_types=types.ContentTypes.TEXT, state="*")
     dp.register_message_handler(on_date, _is_date, chat_type=types.ChatType.PRIVATE, content_types=types.ContentTypes.TEXT)
+    dp.register_message_handler(on_stranger_date, _date_from_stranger, chat_type=types.ChatType.PRIVATE, content_types=types.ContentTypes.TEXT)

@@ -3,11 +3,7 @@
 
 Привязка аккаунта с сайта (yashilqollar.uz) к Telegram.
 
-Сюда попадают двумя путями:
-1. /start → "Ha, saytda ro'yxatdan o'tganman" → вводит email.
-2. Обычная регистрация в боте (register.py): на шаге email бот видит,
-   что такой email уже есть на сайте, и сам предлагает привязку
-   через offer_link() — вместо старого тупика "email allaqachon band".
+Сюда попадают так: /start → "Ha, saytda ro'yxatdan o'tganman" → вводит email.
 
 Подтвердить, что аккаунт твой, можно тремя способами:
   🔑 паролем с сайта (если он есть),
@@ -36,6 +32,7 @@ from tgbot.services.lang import langs_of, lang_of
 from ..keyboards import reply
 from ..keyboards.reply import region_kb
 from .help import send_guide
+from .register import offer
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +122,6 @@ async def process_email(message: types.Message, state: FSMContext):
 async def offer_link(message: types.Message, state: FSMContext, user):
     """
     Показывает найденный аккаунт и способы подтверждения.
-    Вызывается и из этого файла, и из register.py (шаг email).
     """
     tg_id = message.from_user.id
 
@@ -191,10 +187,16 @@ async def process_password(message: types.Message, state: FSMContext):
     except Exception:
         pass
 
+    from app_telegram import logins
+    if await sync_to_async(logins.blocked)(user.email):
+        await message.answer(t("password_blocked"), reply_markup=method_keyboard(False))
+        return
     if not user.check_password(message.text or ""):
+        await sync_to_async(logins.failed)(user.email)
         await message.answer(t("wrong_password"), reply_markup=method_keyboard(bool(user.password)))
         return
 
+    await sync_to_async(logins.succeeded)(user.email)
     await _link_and_continue(message, state, data["link_user_id"])
 
 
@@ -387,6 +389,7 @@ async def _ask_missing(message: types.Message, state: FSMContext, user):
     await state.finish()
     await message.answer(t("profile_ready"), reply_markup=reply.hi_there(user.is_admin))
     await send_guide(message)
+    await offer(message, user)
 
 
 async def process_phone(message: types.Message, state: FSMContext):
@@ -416,7 +419,54 @@ async def process_region(message: types.Message, state: FSMContext):
     await _ask_missing(message, state, user)
 
 
+# ─────────────────────────── ссылка из профиля на сайте ───────────────────────────
+
+@sync_to_async
+def _site_account(token: str):
+    from app_telegram import logins
+    from app_telegram.models import TGUser
+    uid = logins.link_uid(token)
+    return TGUser.objects.filter(id=uid, tg_id__isnull=True).first() if uid else None
+
+
+async def ask_site_link(message: types.Message, token: str):
+    """t.me/<бот>?start=link_<токен>: показываем, чей это аккаунт, и ждём подтверждения."""
+    from app_telegram.models import TGUser
+    user = await _site_account(token)
+    if not user:
+        await message.answer(t("login_expired"))
+        return
+    if await sync_to_async(TGUser.objects.filter(tg_id=message.from_user.id).exists)():
+        await message.answer(t("tglink_has_account"))
+        return
+    kb = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton(t("btn_login_yes"), callback_data=f"tglink:{token}"),
+        InlineKeyboardButton(t("btn_login_no"), callback_data="tglink:no"),
+    )
+    await message.answer(t("tglink_ask", name=escape(user.fullname or "—"), email=escape(_mask_email(user.email or "—"))), reply_markup=kb)
+
+
+async def site_link_decision(call: types.CallbackQuery):
+    from app_telegram import logins
+    token = call.data[len("tglink:"):]
+    await call.answer()
+    if token == "no":
+        await call.message.edit_text(t("login_refused"))
+        return
+    uid = await sync_to_async(logins.link_uid)(token, use=True)
+    user, error = await _link_user(uid, call.from_user.id, call.from_user.username) if uid else (None, "login_expired")
+    if error:
+        await call.message.edit_text(t(error))
+        return
+    await call.message.edit_text(t("link_success", name=escape(user.fullname or "")))
+    from . import shot_only
+    if not await shot_only._for_people(call):          # в режиме скриншотов ни меню, ни анкеты нет
+        await call.message.answer(t("main_menu"), reply_markup=reply.hi_there(user.is_admin))
+        await offer(call.message, user)
+
+
 def register_link_account_handlers(dp: Dispatcher):
+    dp.register_callback_query_handler(site_link_decision, lambda c: (c.data or "").startswith("tglink:"), state="*")
     # state="*" — чтобы кнопки из старых сообщений тоже срабатывали
     dp.register_callback_query_handler(
         process_choice, lambda c: c.data in ("acc_has_website", "acc_new_user"), state="*",

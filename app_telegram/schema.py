@@ -7,7 +7,11 @@
 """
 from django.db import connection as default_connection
 
-COLUMNS = [("app_telegram_tguser", "birth_date", "date")]
+COLUMNS = [
+    ("app_telegram_tguser", "birth_date", "date"),
+    ("app_telegram_tguser", "district", "varchar(100)"),
+    ("app_telegram_tguser", "occupation", "varchar(20)"),
+]
 
 
 def ensure_columns(connection=None) -> list[str]:

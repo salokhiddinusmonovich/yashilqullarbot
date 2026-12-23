@@ -55,6 +55,14 @@ async def on_message(message: types.Message, state: FSMContext):
             await sync_to_async(referrals.remember)(message.from_user.id, int(args[4:]))
         except ValueError:
             pass
+    if args and args.startswith("login_"):          # вход на сайт через бота работает и в этом режиме
+        from .start import ask_login
+        await ask_login(message, args[len("login_"):])
+        return
+    if args and args.startswith("link_"):
+        from .link_account import ask_site_link
+        await ask_site_link(message, args[len("link_"):])
+        return
     is_image = bool(message.photo) or bool(message.document and (message.document.mime_type or "").startswith("image/"))
     if not is_image:
         await message.answer(TEXT["ask"][lang], reply_markup=types.ReplyKeyboardRemove())
@@ -74,4 +82,5 @@ def register_shot_only(dp: Dispatcher):
     if not ON:
         return
     dp.register_message_handler(on_message, _for_people, chat_type=types.ChatType.PRIVATE, content_types=types.ContentTypes.ANY, state="*")
-    dp.register_callback_query_handler(on_callback, _for_people, lambda c: c.message is not None and c.message.chat.type == "private", state="*")
+    dp.register_callback_query_handler(on_callback, _for_people, lambda c: c.message is not None and c.message.chat.type == "private"
+                                       and not (c.data or "").startswith(("login:", "tglink:")), state="*")

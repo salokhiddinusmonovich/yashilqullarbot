@@ -62,9 +62,9 @@ FAQ = [
     {
         "id": "register_bot",
         "kw": ["ro'yxat", "ro'yxatdan o't", "qanday qo'shil", "a'zo bo'l", "регистрац", "зарегистр", "sign up", "register", "registration"],
-        "uz": "📝 <b>Botda ro'yxatdan o'tish</b> (bir marta, ~1 daqiqa):\n1) /start → tilni tanlang\n2) «🆕 Yo'q, birinchi marta» ni bosing (saytda hisobingiz bo'lsa — «✅ Ha»)\n3) «📝 Ro'yxatdan o'tish» → 8 ta savol: ism, tug'ilgan sana, email, hudud, o'qish joyi, tajriba, rasm\n4) Telefon raqamni <b>«📱 Raqamni yuborish»</b> tugmasi bilan yuboring.\n\n❗ Bu hali tadbirga yozilish emas — tadbirga alohida yoziling.",
-        "ru": "📝 <b>Регистрация в боте</b> (один раз, ~1 минута):\n1) /start → выберите язык\n2) «🆕 Нет, я здесь впервые» (если есть аккаунт на сайте — «✅ Да»)\n3) «📝 Регистрация» → 8 вопросов: имя, дата рождения, email, регион, учёба, опыт, фото\n4) Номер телефона — кнопкой <b>«📱 Отправить номер»</b>.\n\n❗ Это ещё не запись на мероприятие — на него записываются отдельно.",
-        "en": "📝 <b>Signing up in the bot</b> (once, ~1 minute):\n1) /start → pick a language\n2) «🆕 No, I'm new here» (have a website account? — «✅ Yes»)\n3) «📝 Sign up» → 8 questions: name, date of birth, email, region, studies, experience, photo\n4) Share your phone with the <b>«📱 Share my number»</b> button.\n\n❗ This is not an event sign-up yet — you join each event separately.",
+        "uz": "📝 <b>Botda ro'yxatdan o'tish</b> (bir marta, ~1 daqiqa):\n1) /start → tilni tanlang\n2) «🆕 Yo'q, birinchi marta» ni bosing (saytda hisobingiz bo'lsa — «✅ Ha»)\n3) «📝 Ro'yxatdan o'tish» → 6 ta savol: ism, tug'ilgan sana, hudud, tuman, mashg'ulot\n4) Telefon raqamni <b>«📱 Raqamni yuborish»</b> tugmasi bilan yuboring.\n\n❗ Bu hali tadbirga yozilish emas — tadbirga alohida yoziling.",
+        "ru": "📝 <b>Регистрация в боте</b> (один раз, ~1 минута):\n1) /start → выберите язык\n2) «🆕 Нет, я здесь впервые» (если есть аккаунт на сайте — «✅ Да»)\n3) «📝 Регистрация» → 6 вопросов: имя, дата рождения, регион, район, занятие\n4) Номер телефона — кнопкой <b>«📱 Отправить номер»</b>.\n\n❗ Это ещё не запись на мероприятие — на него записываются отдельно.",
+        "en": "📝 <b>Signing up in the bot</b> (once, ~1 minute):\n1) /start → pick a language\n2) «🆕 No, I'm new here» (have a website account? — «✅ Yes»)\n3) «📝 Sign up» → 6 questions: name, date of birth, region, district, occupation\n4) Share your phone with the <b>«📱 Share my number»</b> button.\n\n❗ This is not an event sign-up yet — you join each event separately.",
     },
     {
         "id": "join_event",

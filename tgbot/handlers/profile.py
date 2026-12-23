@@ -136,7 +136,9 @@ async def save_new_region(message: types.Message, state: FSMContext):
         await message.answer(t("use_buttons"))
         return
 
-    await sync_to_async(TGUser.objects.filter(tg_id=message.from_user.id).update)(region=region)
+    mine = TGUser.objects.filter(tg_id=message.from_user.id)
+    # район был из прежнего региона — сбрасываем
+    await sync_to_async(mine.exclude(region=region).update)(region=region, district=None)
     await message.answer(t("region_saved", region=region_label(region)))
     await profile_menu(message, state)
 
