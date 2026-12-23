@@ -70,6 +70,8 @@ def _decode(pid: int, h: dict) -> dict | None:
     p = {**h, "id": pid}
     for k in ("tg", "uid", "points", "created", "handled_by", "similar"):
         p[k] = int(p.get(k) or 0)
+    if p.get("status") == "new":
+        p["points"] = POINTS          # ещё не одобрен — по текущей цене (присланные до 23.12 по 5 тоже дадут 30)
     return p
 
 

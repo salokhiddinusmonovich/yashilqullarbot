@@ -65,4 +65,6 @@ feed(900, photo="f22"); check(sorted(COPIES) == [1, 2] and "Спасибо" in O
 feed(1, "/yakun_hammaga"); check(OUT and "скриншот" not in OUT[0][1], "Салох пользуется ботом как обычно")
 for i in range(6): feed(700, photo=f"f{40 + i * 7}")
 check(len(PF.all_proofs("new")) == 6 and "+30" in OUT[-1][1], "лимита нет: 6 скриншотов за день — все на проверке")
+old = PF.all_proofs("new")[0]; PF._r().hset(f"proof:{old['id']}", "points", 5)
+check(PF.get(old["id"])["points"] == 30, "присланный ещё по 5 и не одобренный — теперь даст 30")
 print(f"OK: {ok} проверок")
