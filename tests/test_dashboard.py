@@ -130,6 +130,6 @@ side = hc.get("/admin/").content.decode().split('id="side"')[1].split("</aside>"
 check("/admin/app_telegram/" not in side and "/admin/auth/" not in side, "без прав в меню нет чужих разделов")
 check('id="login-form"' in Client().get("/admin/login/").content.decode(), "страница входа")
 TGUser.objects.create(tg_id=77, fullname="Dono", region="Samarqand"); cache.clear()
-start = Client().get("/?lang=ru")
-check(start.context["stats"]["regions"] == 1 and "/api/docs/" not in start.content.decode(), "стартовая: регион, вписанный руками, не прибавляет регионов")
+start = Client().get("/?lang=ru").content.decode()
+check("<dt>регионы</dt><dd>1</dd>" in start and "/api/docs/" not in start, "стартовая: регион, вписанный руками, не прибавляет регионов")
 print(f"OK: {ok} проверок")
