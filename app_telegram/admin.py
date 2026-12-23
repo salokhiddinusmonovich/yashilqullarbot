@@ -10,7 +10,6 @@ from django.conf import settings
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ActionForm
-from django.core.cache import cache
 from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.html import format_html
@@ -515,12 +514,32 @@ ROLE_COLORS = {
 
 @admin.register(TGUser)
 class TGUserAdmin(admin.ModelAdmin):
-    list_display = ('fullname', 'colored_role', 'region_badge', 'phone', 'balance', 'auth_provider', 'is_admin')
+    change_form_template = "admin/app_telegram/tguser/change_form.html"
+    list_display = ('fullname', 'colored_role', 'region_badge', 'phone', 'visits', 'balance', 'created', 'is_admin')
     list_filter = ('region', 'role', 'auth_provider', 'is_admin')
     search_fields = ('fullname', 'username', 'email', 'phone', 'tg_id')
     list_editable = ('is_admin',)
     list_per_page = 50
     show_full_result_count = False
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(_visits=Count('participations', filter=Q(participations__status='attended')))
+
+    @admin.display(description=tr('col_visits'), ordering='_visits')
+    def visits(self, obj):
+        return obj._visits
+
+    def render_change_form(self, request, context, *args, obj=None, **kwargs):
+        """Над формой — чем человек занимается: баллы по источникам, место, последние начисления."""
+        if obj:
+            from . import dashboard
+            d = dashboard.user_dashboard(obj)
+            context["yq_user"] = {
+                "balance": obj.balance, "place": d["place"], "month": d["month"], "pending": d["pending"],
+                "sources": [{**s, "title": trn(f"src_{s['kind']}")} for s in d["sources"]],
+                "ledger": [{**x, "title": x["title"] or trn(f"src_{x['kind']}"), "date": datetime.fromisoformat(x["date"])} for x in d["ledger"][:8]],
+            }
+        return super().render_change_form(request, context, *args, obj=obj, **kwargs)
 
     @admin.display(description=tr('f_role'), ordering='role')
     def colored_role(self, obj):
@@ -559,8 +578,28 @@ class EcoProjectImageInline(admin.TabularInline):
     extra = 1
 
 
+class EcoProjectForm(forms.ModelForm):
+    """Форма мероприятия + его итоги (хранятся в app_telegram/impact.py, без новых колонок в базе)."""
+    res_kg = forms.FloatField(required=False, min_value=0, max_value=1_000_000, label=tr('f_res_kg'))
+    res_bags = forms.IntegerField(required=False, min_value=0, max_value=1_000_000, label=tr('f_res_bags'))
+    res_trees = forms.IntegerField(required=False, min_value=0, max_value=1_000_000, label=tr('f_res_trees'))
+
+    class Meta:
+        model = EcoProject
+        fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            from . import impact
+            res = impact.get(self.instance.pk)
+            for k in impact.KINDS:
+                self.initial[f"res_{k}"] = res.get(k) or None
+
+
 @admin.register(EcoProject)
 class EcoProjectAdmin(admin.ModelAdmin):
+    form = EcoProjectForm
     search_fields = ('title',)
     list_display = ('title', 'date', 'region', 'location_name', 'registered', 'attended', 'has_group', 'is_active')
     list_filter = ('is_active', 'region', 'date')
@@ -569,6 +608,19 @@ class EcoProjectAdmin(admin.ModelAdmin):
     actions = ['remind_local_users', 'send_certificates_now', 'download_certificates_zip']
     ordering = ('-date',)
     exclude = ('likes_count',)     # лайков больше нет, колонка осталась в базе
+
+    def get_fieldsets(self, request, obj=None):
+        names = [f for f in self.get_fields(request, obj) if not f.startswith("res_")]
+        return [(None, {"fields": names}),
+                (tr('res_title'), {"fields": (("res_kg", "res_bags", "res_trees"),), "description": tr('res_hint')})]
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        from . import impact
+        # только то, что поменяли в форме: пустое поле, которого не касались, итоги из бота не сотрёт
+        res = {k: form.cleaned_data.get(f"res_{k}") or 0 for k in impact.KINDS if f"res_{k}" in form.changed_data}
+        if res:
+            impact.save(obj.pk, **res)
 
     def get_queryset(self, request):
         # счётчики одним запросом, а не count() на каждую строку
@@ -817,85 +869,50 @@ class LoginTokenAdmin(admin.ModelAdmin):
 
 # ─────────────────────────── дашборд на главной админки ───────────────────────────
 
-def dashboard_context():
-    """Цифры для главной страницы админки. Кэш 60 сек — страница открывается мгновенно."""
-    data = cache.get("yq_admin_dashboard")
-    if data:
-        return data
-
+def dashboard_context(days=30):
+    """Главная страница админки: цифры — app_telegram/dashboard.py, здесь ближайшие мероприятия, последние записи и ссылки."""
+    from . import dashboard
+    from django.urls import reverse
+    data = dashboard.admin_dashboard(days)
     now = timezone.now()
-    today = timezone.localdate()
     upcoming = list(
         EcoProject.objects.filter(is_active=True, date__gte=now - timedelta(hours=12))
-        .annotate(
-            registered=Count('participants', filter=~Q(participants__status='rejected')),
-            attended=Count('participants', filter=Q(participants__status='attended')),
-        ).order_by('date')[:6]
+        .annotate(registered=Count('participants', filter=~Q(participants__status='rejected')))
+        .order_by('date')[:6]
     )
     for p in upcoming:
         p.fill = min(100, round(100 * p.registered / p.max_participants)) if p.max_participants else 0
-
-    by_region = list(
-        TGUser.objects.exclude(region__isnull=True).exclude(region='')
-        .values('region').annotate(n=Count('id')).order_by('-n')[:8]
-    )
-    region_names = dict(TGUser.Region.choices)
-    top = by_region[0]['n'] if by_region else 1
-    for r in by_region:
-        r['name'] = region_names.get(r['region'], r['region'])
-        r['pct'] = round(100 * r['n'] / top)
-
-    # график регистраций: последние 30 дней по дням
-    from django.db.models.functions import TruncDate, ExtractMonth
-    start = today - timedelta(days=29)
-    per_day = dict(TGUser.objects.filter(created__date__gte=start).annotate(d=TruncDate('created'))
-                   .values('d').annotate(n=Count('id')).values_list('d', 'n'))
-    days = [{"d": start + timedelta(days=i), "n": per_day.get(start + timedelta(days=i), 0)} for i in range(30)]
-    dmax = max([x["n"] for x in days] + [1])
-    for x in days:
-        x["h"] = round(100 * x["n"] / dmax)
-    # кто пришёл на мероприятия: по месяцам текущего года
-    per_month = dict(ProjectParticipation.objects.filter(status='attended', project__date__year=today.year)
-                     .annotate(m=ExtractMonth('project__date')).values('m').annotate(n=Count('id')).values_list('m', 'n'))
-    months = [{"m": m, "d": today.replace(month=m, day=1), "n": per_month.get(m, 0)} for m in range(1, today.month + 1)]
-    mmax = max([x["n"] for x in months] + [1])
-    for x in months:
-        x["h"] = round(100 * x["n"] / mmax)
-    # что ждёт действий
-    try:
-        from . import proofs
-        proofs_new = len(proofs.all_proofs("new")) if proofs.ON else 0
-    except Exception:
-        proofs_new = 0
-    nogroup = sum(1 for p in upcoming if not p.chat_link and p.date >= now)
-
-    data = {
-        "yq_days": days, "yq_days_total": sum(x["n"] for x in days),
-        "yq_months": months, "yq_months_total": sum(x["n"] for x in months),
-        "yq_todo": {"proofs": proofs_new, "nogroup": nogroup},
-        "yq_stats": {
-            "users": TGUser.objects.count(),
-            "new_today": TGUser.objects.filter(created__date=today).count(),
-            "new_week": TGUser.objects.filter(created__date__gte=today - timedelta(days=6)).count(),
-            "active_events": EcoProject.objects.filter(is_active=True, date__gte=now).count(),
-            "regs_today": ProjectParticipation.objects.filter(applied_at__date=today).count(),
-            "attended_total": ProjectParticipation.objects.filter(status='attended').count(),
-        },
-        "yq_upcoming": upcoming,
-        "yq_recent": list(
-            ProjectParticipation.objects.select_related('user', 'project').order_by('-applied_at')[:8]
-        ),
-        "yq_regions": by_region,
+    events = reverse('admin:app_telegram_ecoproject_changelist')
+    links = {
+        "proofs": reverse('admin:app_telegram_projectparticipation_proofs'),
+        "badfb": reverse('admin:app_telegram_eventfeedback_changelist'),
+        "noregion": reverse('admin:app_telegram_tguser_changelist') + "?region__isnull=True",
     }
-    cache.set("yq_admin_dashboard", data, 60)
-    return data
+    todo = []
+    for x in data["todo"]:
+        if x["key"] == "proofs":
+            hint = trn("dash_todo_wait_h", n=x["hours"]) if x["hours"] < 48 else trn("dash_todo_wait_d", n=x["hours"] // 24)
+        else:
+            hint = trn(f"dash_todo_{x['key']}_hint")
+        todo.append({**x, "url": links.get(x["key"], events), "title": trn(f"dash_todo_{x['key']}"), "hint": hint})
+    return {
+        "yq": data, "yq_todo": todo, "yq_upcoming": upcoming,
+        "yq_periods": [(d, trn(f"dash_p{d}")) for d in dashboard.PERIODS],
+        "yq_cards": [{**c, "title": trn(f"dash_k_{c['key']}"), "hint": trn(f"dash_k_{c['key']}_hint")} for c in data["cards"]],
+        "yq_funnel": [{**s, "title": trn(f"dash_f_{s['key']}")} for s in data["funnel"]["steps"]],
+        "yq_recent": list(ProjectParticipation.objects.select_related('user', 'project').order_by('-applied_at')[:6]),
+    }
 
 
 _original_index = admin.site.index
 
 
 def _index_with_dashboard(request, extra_context=None):
-    extra_context = {**(extra_context or {}), **dashboard_context()}
+    try:
+        days = int(request.GET.get("days", 30))
+    except ValueError:
+        days = 30
+    extra_context = {**(extra_context or {}), **dashboard_context(days)}
     return _original_index(request, extra_context)
 
 

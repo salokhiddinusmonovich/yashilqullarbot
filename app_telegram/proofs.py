@@ -11,7 +11,7 @@ PROOF_MODERATORS=username1,username2 — кто ещё, кроме основа�
 
 Хранение — Redis db 6, как у spots.py (схему БД не трогаем):
   proof:seq               счётчик id
-  proof:<id>              hash  tg, uid, name, points, note, photo, dhash, status, created, handled_by
+  proof:<id>              hash  tg, uid, name, points, note, photo, dhash, status, created, handled_by, decided_at
   proof:all               zset  id → время
   proof:user:<uid>        zset  id → время (мои скриншоты)
   proof:sha               hash  sha256 файла → id
@@ -178,7 +178,8 @@ def decide(pid: int, approve: bool, by_tg: int = 0) -> tuple[dict | None, bool]:
         except Exception:
             r.hdel(f"proof:{pid}", "decided")     # база не ответила — решение можно принять ещё раз
             raise
-    r.hset(f"proof:{pid}", mapping={"status": "approved" if approve else "rejected", "handled_by": by_tg or 0})
+    r.hset(f"proof:{pid}", mapping={"status": "approved" if approve else "rejected", "handled_by": by_tg or 0,
+                                      "decided_at": int(time.time())})
     return get(pid), True
 
 

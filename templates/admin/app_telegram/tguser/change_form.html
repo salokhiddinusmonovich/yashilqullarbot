@@ -1,0 +1,29 @@
+{% extends "admin/change_form.html" %}
+{% load yq %}
+{# Карточка волонтёра: над полями — его активность (dashboard.user_dashboard в app_telegram/dashboard.py). #}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .u-act { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; background: var(--yq-card); border: 1px solid var(--hairline-color); border-radius: 20px; padding: 20px 24px; margin: 0 0 22px; }
+  #content .u-act h2 { font-size: 1rem; font-weight: 600; margin: 0 0 8px; color: var(--body-loud-color); }
+  .u-act .big { font-size: 2.2rem; font-weight: 650; letter-spacing: -.03em; line-height: 1; color: var(--body-loud-color); margin-bottom: 8px; }
+  .u-act p { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 6px 0; border-bottom: 1px solid var(--hairline-color); } .u-act p:last-child { border: 0; }
+  .u-act small { color: var(--body-quiet-color); font-size: .82rem; } .u-act b { font-weight: 600; color: var(--body-loud-color); white-space: nowrap; }
+  @media (max-width: 767px) { .u-act { grid-template-columns: 1fr; gap: 20px; } }
+</style>{% endblock %}
+{% block form_top %}
+{% if yq_user %}
+<section class="u-act">
+  <div>
+    <h2>{% yq "usr_title" %}</h2>
+    <div class="big">{{ yq_user.balance }}</div>
+    <small>{% if yq_user.place %}{% yq "usr_place" n=yq_user.place.place t=yq_user.place.total %}. {% endif %}{% yq "usr_month" p=yq_user.month.points %}{% if yq_user.pending %}. {% yq "usr_pending" n=yq_user.pending %}{% endif %}</small>
+    {% for s in yq_user.sources %}<p><span>{{ s.title }}{% if s.count %} <small>× {{ s.count }}</small>{% endif %}</span><b>{{ s.points }}</b></p>{% endfor %}
+  </div>
+  <div>
+    <h2>{% yq "usr_ledger" %}</h2>
+    {% for x in yq_user.ledger %}<p><span>{{ x.title }} <small>{{ x.date|date:"d.m.Y" }}</small></span><b>+{{ x.points }}</b></p>{% empty %}<small>{% yq "usr_none" %}</small>{% endfor %}
+  </div>
+</section>
+{% endif %}
+{{ block.super }}
+{% endblock %}
