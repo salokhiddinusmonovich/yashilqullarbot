@@ -14,16 +14,19 @@ PROOF_MODERATORS=username1,username2 — кто ещё, кроме основа�
   proof:<id>              hash  tg, uid, name, points, note, photo, dhash, status, created, handled_by
   proof:all               zset  id → время
   proof:user:<uid>        zset  id → время (мои скриншоты)
+  proof:guest:<tg>        zset  id → время (прислал человек без регистрации: uid=0, баллы ждут регистрации)
   proof:sha               hash  sha256 файла → id
   proof:rl:<uid>:<дата>   сколько прислал сегодня
 """
 import hashlib
+import logging
 import os
 import time
 import uuid
 from html import escape
 from io import BytesIO
 
+from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from PIL import Image
@@ -48,6 +51,14 @@ class Refused(Exception):
     def __init__(self, code):
         super().__init__(code)
         self.code = code
+
+
+class Guest:
+    """Автор скриншота, которого ещё нет в базе."""
+    id = 0
+
+    def __init__(self, tg_id: int, fullname: str, username: str = "", lang: str = "uz"):
+        self.tg_id, self.fullname, self.username, self.lang = tg_id, fullname, username or "", lang
 
 
 def _r():
@@ -136,7 +147,8 @@ def create(user, data: bytes, note: str = "") -> dict:
         raise Refused("bad")
     r = _r()
     # место в дневном лимите занимаем сразу (incr атомарный) — иначе две отправки разом обошли бы лимит
-    rl = _rl(user.id)
+    guest = not user.id
+    rl = _rl(user.id or f"g{user.tg_id}")
     n = r.incr(rl)
     r.expire(rl, 2 * 86400)
     if PER_DAY and n > PER_DAY:
@@ -160,9 +172,57 @@ def create(user, data: bytes, note: str = "") -> dict:
         "tg": user.tg_id or 0, "uid": user.id, "name": user.fullname or "", "points": POINTS,
         "note": (note or "").strip()[:300], "photo": photo, "dhash": dh, "similar": similar, "status": "new", "created": now,
     })
+    if guest:
+        r.hset(f"proof:{pid}", mapping={"username": user.username, "lang": user.lang})
     r.zadd("proof:all", {pid: now})
-    r.zadd(f"proof:user:{user.id}", {pid: now})
+    r.zadd(f"proof:guest:{user.tg_id}" if guest else f"proof:user:{user.id}", {pid: now})
     return get(pid)
+
+
+def _credit(pid: int, uid: int, points: int) -> bool:
+    """Баллы за скриншот гостя: ровно один раз, кто бы ни успел первым — решение или регистрация."""
+    from .models import TGUser
+    r = _r()
+    if not r.hsetnx(f"proof:{pid}", "credited", 1):
+        return False
+    try:
+        TGUser.objects.filter(id=uid).update(balance=F("balance") + points)
+    except Exception:
+        r.hdel(f"proof:{pid}", "credited")
+        raise
+    return True
+
+
+def claim(user) -> int:
+    """Человек зарегистрировался: его скриншоты становятся его, одобренные — сразу баллами. Возвращает, сколько начислено."""
+    r, got = _r(), 0
+    key = f"proof:guest:{user.tg_id}"
+    for pid, created in r.zrange(key, 0, -1, withscores=True):
+        r.hset(f"proof:{pid}", "uid", user.id)
+        r.zadd(f"proof:user:{user.id}", {pid: created})
+        p = get(int(pid))
+        if p["status"] == "approved" and _credit(int(pid), user.id, p["points"]):
+            got += p["points"]
+        r.zrem(key, pid)
+    return got
+
+
+def on_user_saved(sender, instance, created, update_fields=None, **kw):
+    """Новый человек или к аккаунту сайта привязали Telegram → отдаём ждавшие баллы."""
+    if not instance.tg_id or not (created or (update_fields and "tg_id" in update_fields)):
+        return
+
+    def run():
+        from . import telegram
+        from tgbot.i18n import t
+        from tgbot.services.lang import lang_of_sync
+        try:
+            got = claim(instance)
+            if got:
+                telegram.send_in_background([(instance.tg_id, t("proof_claimed", lang_of_sync(instance.tg_id), pts=got))])
+        except Exception:
+            logging.getLogger(__name__).exception("proof claim tg=%s", instance.tg_id)
+    transaction.on_commit(run)
 
 
 def decide(pid: int, approve: bool, by_tg: int = 0) -> tuple[dict | None, bool]:
@@ -172,13 +232,23 @@ def decide(pid: int, approve: bool, by_tg: int = 0) -> tuple[dict | None, bool]:
     p = get(pid)
     if not p or p["status"] != "new" or not r.hsetnx(f"proof:{pid}", "decided", 1):
         return get(pid), False
-    if approve:
+    if approve and p["uid"] and not r.hexists(f"proof:{pid}", "username"):
         try:
             TGUser.objects.filter(id=p["uid"]).update(balance=F("balance") + p["points"])
         except Exception:
             r.hdel(f"proof:{pid}", "decided")     # база не ответила — решение можно принять ещё раз
             raise
     r.hset(f"proof:{pid}", mapping={"status": "approved" if approve else "rejected", "handled_by": by_tg or 0})
+    if approve and r.hexists(f"proof:{pid}", "username"):        # прислал гость: зарегистрирован уже — баллы сразу, нет — ждут
+        try:
+            uid = get(pid)["uid"] or TGUser.objects.filter(tg_id=p["tg"]).values_list("id", flat=True).first()
+            if uid:
+                _credit(pid, uid, p["points"])
+                r.hset(f"proof:{pid}", "uid", uid)
+        except Exception:
+            r.hset(f"proof:{pid}", "status", "new")
+            r.hdel(f"proof:{pid}", "decided")     # база не ответила — решение можно принять ещё раз
+            raise
     return get(pid), True
 
 
@@ -186,6 +256,8 @@ def author_text(p: dict, lang: str = "uz") -> str:
     """Что написать автору после решения ."""
     from tgbot.i18n import t
     from .models import TGUser
+    if p["status"] == "approved" and not p["uid"]:
+        return t("proof_n_held", lang, id=p["id"], pts=p["points"])
     if p["status"] == "approved":
         bal = TGUser.objects.filter(id=p["uid"]).values_list("balance", flat=True).first() or 0
         return t("proof_n_approved", lang, id=p["id"], pts=p["points"], balance=bal)
@@ -196,8 +268,11 @@ def card_text(p: dict, lang: str = "uz", username: str = "") -> str:
     """Подпись к скриншоту для основателя."""
     from tgbot.i18n import t
     name = escape(p.get("name") or "—")
+    username = username or p.get("username") or ""
     who = (f'<a href="tg://user?id={p["tg"]}">{name}</a>' if p["tg"] else name) + (f" @{escape(username)}" if username else "")
     text = t("proof_card", lang, id=p["id"], who=who, pts=p["points"])
+    if not p["uid"]:
+        text += "\n" + t("proof_guest", lang)
     if p.get("note"):
         text += f"\n✍️ {escape(p['note'])}"
     if p["similar"]:
