@@ -5,6 +5,7 @@
 """
 import asyncio
 import logging
+import re
 from html import escape
 from io import BytesIO
 
@@ -50,7 +51,7 @@ async def proof_start(message: types.Message, state: FSMContext):
     await message.answer(t("proof_intro", n=PF.PER_DAY, pts=PF.POINTS), reply_markup=kb)
 
 
-async def photo_input(message: types.Message):
+async def photo_input(message: types.Message, guest_lang: str = None):
     """Картинка, которую не забрал ни один обработчик выше, — это скриншот. Состояние не важно:
     человек мог бросить какую-то анкету на полпути, и раньше бот на его картинку просто молчал."""
     from app_telegram import proofs as PF
@@ -61,6 +62,9 @@ async def photo_input(message: types.Message):
     else:
         return
     user = await _user(message.from_user.id)
+    if not user and guest_lang:                   # режим скриншотов: регистрации нет, баллы подождут человека
+        tg = message.from_user
+        user = PF.Guest(tg.id, tg.full_name, tg.username, guest_lang)
     if not user:
         await message.answer(t("spot_register"))
         return
@@ -80,6 +84,48 @@ async def photo_input(message: types.Message):
 
 
 # ─────────── основатель ───────────
+
+OLD_CARD = "(ro'yxatdan o'tmagan, ball berib bo'lmaydi)"
+
+
+async def _old_card_reply(message: types.Message) -> bool:
+    """Модератор отвечает на карточку без кнопок (такими 22–23.12.2026 приходили скриншоты незарегистрированных)."""
+    from app_telegram import proofs as PF
+    old = message.reply_to_message
+    return bool(old and OLD_CARD in (old.caption or "") and (old.photo or old.document)
+                and (message.from_user.username or "").lower() in PF.MODERATORS)
+
+
+async def old_card(message: types.Message):
+    """→ та же картинка как обычный скриншот, с кнопками. Кто прислал — из ссылки в подписи."""
+    from app_telegram import proofs as PF
+    old, tg, name = message.reply_to_message, None, ""
+    for ent in old.caption_entities or []:
+        found = re.fullmatch(r"tg://user\?id=(\d+)", ent.url or "")
+        tg = ent.user.id if ent.user else int(found[1]) if found else None
+        if tg:
+            name = ent.get_text(old.caption)
+            break
+    if not tg:
+        await message.answer(t("proof_old_failed"))
+        return
+    nick = re.search(r"@(\w+)", old.caption)
+    author = await _db_user(tg) or PF.Guest(tg, name, nick[1] if nick else "", await lang_of(tg))
+    buf = BytesIO()
+    try:
+        await message.bot.download_file_by_id(old.photo[-1].file_id if old.photo else old.document.file_id, destination=buf)
+        p = await sync_to_async(PF.create)(author, buf.getvalue())
+    except PF.Refused as e:
+        await message.answer(t(f"proof_{e.code}", n=PF.PER_DAY))
+        return
+    await notify_moderators(message.bot, p, author)
+
+
+@sync_to_async
+def _db_user(tg: int):
+    from app_telegram.models import TGUser
+    return TGUser.objects.filter(tg_id=tg).first()
+
 
 def mod_kb(p: dict, lang: str) -> InlineKeyboardMarkup | None:
     if p["status"] != "new":
@@ -160,7 +206,8 @@ async def mod_callback(call: types.CallbackQuery):
         pass
     if p["tg"]:
         try:
-            await call.bot.send_message(p["tg"], await sync_to_async(PF.author_text)(p, await lang_of(p["tg"])))
+            lang = p.get("lang") if not p["uid"] else None
+            await call.bot.send_message(p["tg"], await sync_to_async(PF.author_text)(p, lang or await lang_of(p["tg"])))
         except exceptions.TelegramAPIError:
             pass
 
@@ -172,6 +219,7 @@ def register_proofs_start(dp: Dispatcher):
 
 def register_proofs(dp: Dispatcher):
     dp.register_message_handler(proof_start, commands=["skrinshot", "screenshot", "proof"], state="*")
+    dp.register_message_handler(old_card, _old_card_reply, content_types=types.ContentTypes.ANY, state="*")
     dp.register_callback_query_handler(queue_callback, text="pfq", state="*")
     dp.register_callback_query_handler(mod_callback, lambda c: c.data.startswith("pfm:"), state="*")
 
