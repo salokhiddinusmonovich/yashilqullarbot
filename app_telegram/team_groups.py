@@ -233,6 +233,9 @@ def placement() -> dict:
             sec = rl.get(tg) if rl.get(tg) in SECTIONS else (g["section"] if g["section"] in SECTIONS else None)
             if sec and (tg not in out or SECTIONS.index(sec) < SECTIONS.index(out[tg])):
                 out[tg] = sec
+    for tg, sec in rl.items():           # добавлен вручную (/jamoa @username → раздел), даже если бот не видит его в группах
+        if sec in SECTIONS and tg not in out:
+            out[tg] = sec
     return out
 
 

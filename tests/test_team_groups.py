@@ -180,5 +180,7 @@ cb(1, "tgp:hide:83"); check("Malika Mobi" not in site("mobilograph"), "«не п
 TG.set_member(GID, 82, True); TG.set_role(82, None); check("Jasur Koord" in site(), "без роли, но в обычной группе — раздел этой группы")
 TG.set_role(82, "brand_face"); check("Jasur Koord" in site("brand_face") and "Jasur Koord" not in site(), "роль сильнее группы, человек показан один раз")
 say(1, "/jamoa"); check(any("Aralash" in o[1] and any(b.callback_data == "tgm" for r in o[2].inline_keyboard for b in r) for o in OUT), "/jamoa показывает смешанные группы и кнопку «указать разделы»")
+solo = user(84, "Sevara Qolda", GREEN, username="sevara_q"); say(1, "/jamoa @sevara_q"); cb(1, "tgp:brand_face:84"); asyncio.run(TS.check_photos(bot, [84]))
+check("Sevara Qolda" in site("brand_face"), "вручную: /jamoa @username → раздел, даже если её нет в группах бота")
 print(f"OK: {ok} проверок")
 
