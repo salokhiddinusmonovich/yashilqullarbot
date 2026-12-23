@@ -25,7 +25,9 @@ OUT = []
 async def fake_send(self, chat_id, text, *a, **k): OUT.append(text)
 async def fake_edit(self, text, *a, **k): OUT.append(text)
 async def _nop(self, *a, **k): return True
-Bot.send_message = fake_send; Bot.edit_message_text = fake_edit; Bot.answer_callback_query = _nop
+# картинка с подписью (tgbot/services/cards.py) записывается так же, как текст
+async def fake_photo(self, chat_id, photo, caption=None, **k): return await fake_send(self, chat_id, caption or "", **k)
+Bot.send_message = fake_send; Bot.send_photo = fake_photo; Bot.edit_message_text = fake_edit; Bot.answer_callback_query = _nop
 class Cfg:
     class misc: miniapp_url = "https://app.yashilqollar.uz"
     class tg_bot: admin_ids = []

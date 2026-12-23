@@ -21,7 +21,9 @@ def check(c, m):
 OUT = []
 async def fake_send(self, chat_id, text, *a, reply_markup=None, **k): OUT.append((text, reply_markup))
 async def _nop(self, *a, **k): return True
-Bot.send_message = fake_send; Bot.edit_message_text = Bot.answer_callback_query = Bot.edit_message_reply_markup = _nop
+# картинка с подписью (tgbot/services/cards.py) записывается так же, как текст
+async def fake_photo(self, chat_id, photo, caption=None, **k): return await fake_send(self, chat_id, caption or "", **k)
+Bot.send_message = fake_send; Bot.send_photo = fake_photo; Bot.edit_message_text = Bot.answer_callback_query = Bot.edit_message_reply_markup = _nop
 async def member(*a, **k): return True
 S.check = member
 class Cfg:
