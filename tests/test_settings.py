@@ -6,3 +6,4 @@ class _NoMig(dict):
 MIGRATION_MODULES = _NoMig()
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"
+PUBLIC_CACHE_SECONDS = 0      # тесты сразу видят свои правки; сам кэш проверяет test_public_cache.py
