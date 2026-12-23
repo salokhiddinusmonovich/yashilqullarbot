@@ -58,6 +58,7 @@ from tgbot.services.digest import digest_loop
 from tgbot.services.team_sync import team_loop
 from tgbot.handlers.language import register_language
 from tgbot.handlers.miniapp import register_miniapp, setup_menu_button
+from tgbot.services.about_bot import setup_descriptions
 from tgbot.middlewares.environment import EnvironmentMiddleware
 from tgbot.middlewares.i18n import I18nMiddleware
 from tgbot.middlewares.subscription import SubscriptionMiddleware
@@ -207,6 +208,8 @@ async def main():
 
     # Кнопка Mini App рядом с полем ввода (если задан MINIAPP_URL)
     await setup_menu_button(bot)
+    # Текст на пустом экране до «Старт» и в профиле бота
+    asyncio.create_task(setup_descriptions(bot))
 
     # Напоминания о мероприятиях: накануне в 19:00 и за 2 часа (tgbot/services/reminders.py)
     asyncio.create_task(reminders_loop(bot))

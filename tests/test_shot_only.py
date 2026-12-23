@@ -17,9 +17,11 @@ from app_telegram.models import TGUser
 from app_telegram import proofs as PF, referrals
 from tgbot.i18n import t as PF_t
 import bot as B
-OUT, PHOTOS, COPIES = [], [], []
+OUT, PHOTOS, COPIES, CARDS = [], [], [], []
 async def fake_send(self, chat_id, text, *a, **k): OUT.append((chat_id, text)); return None
-async def fake_photo(self, chat_id, photo, *a, **k): PHOTOS.append(chat_id); return None
+async def fake_photo(self, chat_id, photo, *a, caption=None, reply_markup=None, **k):
+    if hasattr(reply_markup, "inline_keyboard"): PHOTOS.append(chat_id)      # карточка модератору
+    else: OUT.append((chat_id, caption)); CARDS.append(chat_id)              # картинка с текстом для человека
 async def fake_copy(self, chat_id, from_chat, mid, *a, **k): COPIES.append(chat_id); return None
 async def fake_dl(self, fid, destination=None, **k):
     b = BytesIO(); Image.new("RGB", (300, 500), (int(fid[-2:]) * 3 % 255, 90, 30)).save(b, "PNG"); destination.write(b.getvalue()); return destination
@@ -52,7 +54,8 @@ TGUser.objects.create(tg_id=3, fullname="Boshqa asoschi", role="Founder", userna
 vol = TGUser.objects.create(tg_id=700, fullname="Aziza", region="jizzakh")
 
 feed(700, "/start"); check(len(OUT) == 1 and "скриншот" in OUT[0][1] and "+30" in OUT[0][1], "/start → только просьба прислать скриншот, +30")
-feed(700, "Salom"); check("скриншот" in OUT[0][1], "любой текст → та же просьба")
+check(CARDS == [700], "/start → просьба с картинкой")
+feed(700, "Salom"); check("скриншот" in OUT[0][1] and CARDS == [700], "любой текст → та же просьба, картинку не повторяем")
 feed(700, "/profile"); check("скриншот" in OUT[0][1], "старые команды выключены")
 feed(700, photo="f11"); check(sorted(PHOTOS) == [1, 2] and len(PF.all_proofs("new")) == 1, "картинка → карточка только Салоху и Шахло, другому основателю — нет")
 sid = PF.all_proofs()[0]["id"]

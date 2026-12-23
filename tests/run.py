@@ -29,7 +29,7 @@ def main(filters):
     start = time.time()
     for p in files:
         with tempfile.TemporaryDirectory() as tmp:
-            env = {**os.environ, "TDB": str(Path(tmp) / "db.sqlite3"), "SHOT_ONLY": os.environ.get("SHOT_ONLY", "0"), "PYTHONPATH": f"{HERE}{os.pathsep}{ROOT}"}
+            env = {**os.environ, "TDB": str(Path(tmp) / "db.sqlite3"), "TG_FILE_CACHE": str(Path(tmp) / "file_ids.json"), "SHOT_ONLY": os.environ.get("SHOT_ONLY", "0"), "PYTHONPATH": f"{HERE}{os.pathsep}{ROOT}"}
             t0 = time.time()
             r = subprocess.run([sys.executable, str(p)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=600)
         out = r.stdout + r.stderr

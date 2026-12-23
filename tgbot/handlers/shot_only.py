@@ -18,9 +18,9 @@ from asgiref.sync import sync_to_async
 ON = os.environ.get("SHOT_ONLY", "1") != "0"
 
 TEXT = {
-    "ask": {"uz": "📸 Storis skrinshotini shu yerga yuboring. Tasdiqlansa, <b>+30 ball</b> olasiz.",
-            "ru": "📸 Пришлите сюда скриншот сторис. После проверки получите <b>+30 баллов</b>.",
-            "en": "📸 Send a screenshot of your story here. Once approved, you get <b>+30 points</b>."},
+    "ask": {"uz": "Yashil Qo'llar haqida storis joylang va skrinshotini shu yerga yuboring 📸\nTekshirgach, <b>+30 ball</b> olasiz.",
+            "ru": "Выложите сторис о Yashil Qo'llar и пришлите скриншот сюда 📸\nПосле проверки получите <b>+30 баллов</b>.",
+            "en": "Post a story about Yashil Qo'llar and send the screenshot here 📸\nOnce we check it, you get <b>+30 points</b>."},
 }
 
 
@@ -65,7 +65,12 @@ async def on_message(message: types.Message, state: FSMContext):
         return
     is_image = bool(message.photo) or bool(message.document and (message.document.mime_type or "").startswith("image/"))
     if not is_image:
-        await message.answer(TEXT["ask"][lang], reply_markup=types.ReplyKeyboardRemove())
+        if message.is_command():               # /start — картинка с шагами, на остальные сообщения коротко, без повтора картинки
+            from app_telegram import proofs
+            from tgbot.services import cards
+            await cards.send(message, "shot", TEXT["ask"][lang], types.ReplyKeyboardRemove(), lang=lang, pts=proofs.POINTS)
+        else:
+            await message.answer(TEXT["ask"][lang], reply_markup=types.ReplyKeyboardRemove())
         return
     # карточка ✅ / ❌ модераторам. Нет в базе — одобренные баллы ждут регистрации (app_telegram/proofs.py, claim)
     await photo_input(message, guest_lang=lang)

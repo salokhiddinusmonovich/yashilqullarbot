@@ -15,7 +15,8 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputFile
 from aiogram.utils import exceptions
 from asgiref.sync import sync_to_async
 
-from tgbot.i18n import t
+from tgbot.i18n import current_lang, t, variants
+from tgbot.services import cards
 from tgbot.services.lang import lang_of, langs_of
 
 log = logging.getLogger(__name__)
@@ -48,7 +49,7 @@ async def proof_start(message: types.Message, state: FSMContext):
         n = len(await sync_to_async(PF.all_proofs)("new"))
         if n:
             kb = InlineKeyboardMarkup().add(InlineKeyboardButton(t("proof_queue", n=n), callback_data="pfq"))
-    await message.answer(t("proof_intro", n=PF.PER_DAY, pts=PF.POINTS), reply_markup=kb)
+    await cards.send(message, "shot", t("proof_intro", n=PF.PER_DAY, pts=PF.POINTS), kb, lang=current_lang.get(), pts=PF.POINTS)
 
 
 async def photo_input(message: types.Message, guest_lang: str = None):
@@ -207,7 +208,13 @@ async def mod_callback(call: types.CallbackQuery):
     if p["tg"]:
         try:
             lang = p.get("lang") if not p["uid"] else None
-            await call.bot.send_message(p["tg"], await sync_to_async(PF.author_text)(p, lang or await lang_of(p["tg"])))
+            lang = lang or await lang_of(p["tg"])
+            text = await sync_to_async(PF.author_text)(p, lang)
+            if p["status"] == "approved":
+                author = await _db_user(p["tg"]) if p["uid"] else None
+                await cards.send_to(call.bot, p["tg"], "points", text, lang=lang, pts=p["points"], balance=author.balance if author else None)
+            else:
+                await call.bot.send_message(p["tg"], text)
         except exceptions.TelegramAPIError:
             pass
 
@@ -219,6 +226,7 @@ def register_proofs_start(dp: Dispatcher):
 
 def register_proofs(dp: Dispatcher):
     dp.register_message_handler(proof_start, commands=["skrinshot", "screenshot", "proof"], state="*")
+    dp.register_message_handler(proof_start, text=variants("btn_shot"), state="*")
     dp.register_message_handler(old_card, _old_card_reply, content_types=types.ContentTypes.ANY, state="*")
     dp.register_callback_query_handler(queue_callback, text="pfq", state="*")
     dp.register_callback_query_handler(mod_callback, lambda c: c.data.startswith("pfm:"), state="*")

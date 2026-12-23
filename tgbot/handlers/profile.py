@@ -6,10 +6,10 @@ from aiogram.dispatcher.filters.state import State, StatesGroup
 from asgiref.sync import sync_to_async
 
 from app_telegram.models import TGUser, ProjectParticipation
-from tgbot.i18n import t, variants, region_label, role_label, rank_label, region_from_text
+from tgbot.i18n import current_lang, t, variants, region_label, role_label, rank_label, region_from_text
 from ..keyboards import reply
 from ..keyboards.known_buttons import is_menu_button_text
-from ..services.photo_cache import send_cached_photo, file_cache_key
+from ..services import cards
 
 
 class ProfileUpdate(StatesGroup):
@@ -50,7 +50,7 @@ async def view_my_profile(message: types.Message):
         ProjectParticipation.objects.filter(user=user, status='attended')
         .select_related('project').order_by('-project__date')
     )
-    titles = "\n".join(f"✅ {escape(p.project.title)}" for p in attended) or t("profile_no_events")
+    titles = "\n".join(f"• {escape(p.project.title)}" for p in attended) or t("profile_no_events")
 
     text = t(
         "profile_card",
@@ -66,20 +66,11 @@ async def view_my_profile(message: types.Message):
         text += t("profile_region_warning")
     text += t("profile_events", list=titles)
 
-    if user.photo:
-        try:
-            # Подпись к фото в Telegram — максимум 1024 символа
-            short = len(text) <= 1024
-            await send_cached_photo(
-                message, file_cache_key(user.photo.path), lambda: open(user.photo.path, 'rb'),
-                caption=text if short else None,
-            )
-            if not short:
-                await message.answer(text)
-            return
-        except Exception:
-            pass
-    await message.answer(text)
+    # на карточке уровни словами, без значков: в шрифте картинки их нет
+    levels = tuple(t(f"rank_{i}").split(" ", 1)[1] for i in (1, 2, 3))
+    region = f" · {region_label(user.region)}" if user.region in TGUser.Region.values else ""
+    await cards.send(message, "profile", text, lang=current_lang.get(), name=user.fullname or "—", line=role_label(user.role) + region,
+                     balance=user.balance, attended=len(attended), levels=levels, photo=user.photo.path if user.photo else None)
 
 
 # --- 3. ИМЯ ---

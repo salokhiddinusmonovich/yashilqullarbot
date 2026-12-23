@@ -1,11 +1,9 @@
 
-import qrcode
 from html import escape
-from io import BytesIO
 from aiogram import types, Dispatcher
 from asgiref.sync import sync_to_async
-from tgbot.i18n import t, variants, region_label, role_label
-from tgbot.services.photo_cache import send_cached_photo
+from tgbot.i18n import current_lang, t, variants, region_label, role_label
+from tgbot.services import cards
 
 # ==========================================
 # 1. QR CODE & ATTENDANCE LOGIC
@@ -67,27 +65,13 @@ async def show_qr_handler(message: types.Message):
 
 async def send_qr(message: types.Message, tg_id: int):
     """QR человека tg_id в чат message (нужно и из кнопки напоминания, где from_user — бот)."""
+    from app_telegram.models import TGUser
     bot_info = await message.bot.me  # кэшируется aiogram'ом, без лишнего запроса
     qr_link = f"https://t.me/{bot_info.username}?start=qr_{tg_id}"
 
-    def _generate_qr():
-        qr = qrcode.QRCode(version=1, box_size=10, border=2)
-        qr.add_data(qr_link)
-        qr.make(fit=True)
+    name = await sync_to_async(lambda: TGUser.objects.filter(tg_id=tg_id).values_list("fullname", flat=True).first())()
+    await cards.send(message, "qr", t("qr_caption"), lang=current_lang.get(), link=qr_link, name=name or "")
 
-        img = qr.make_image(fill_color="black", back_color="white")
-        bio = BytesIO()
-        img.save(bio, 'PNG')
-        bio.seek(0)
-        return bio
-
-    # QR-код одного и того же юзера всегда одинаковый (зависит только от
-    # его tg_id и username бота) — кэшируем file_id, чтобы при повторных
-    # заходах в раздел не генерировать картинку и не аплоадить её заново.
-    await send_cached_photo(
-        message, f"qr:{tg_id}:{bot_info.username}", _generate_qr,
-        caption=t("qr_caption")
-    )
 
 def register_qr_handlers(dp: Dispatcher):
     dp.register_message_handler(show_qr_handler, text=variants("btn_qr"), state="*")

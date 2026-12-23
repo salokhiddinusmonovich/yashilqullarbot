@@ -13,12 +13,13 @@ file_id почти мгновенно, без всякой повторной з
 """
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Callable
 
 logger = logging.getLogger(__name__)
 
-_CACHE_FILE = Path(__file__).resolve().parents[2] / "media" / ".tg_file_id_cache.json"
+_CACHE_FILE = Path(os.environ.get("TG_FILE_CACHE") or Path(__file__).resolve().parents[2] / "media" / ".tg_file_id_cache.json")
 
 
 def _load() -> dict:
@@ -37,6 +38,15 @@ def _save(cache: dict) -> None:
 
 
 _cache = _load()
+
+
+def get(key: str) -> str | None:
+    return _cache.get(key)
+
+
+def put(key: str, file_id: str) -> None:
+    _cache[key] = file_id
+    _save(_cache)
 
 
 def file_cache_key(local_path) -> str:

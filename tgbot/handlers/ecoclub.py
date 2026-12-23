@@ -9,7 +9,8 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from app_telegram.models import TGUser, EcoProject, ProjectParticipation
-from tgbot.i18n import t, variants
+from tgbot.i18n import current_lang, t, variants
+from tgbot.services import cards
 from tgbot.services.photo_cache import send_cached_photo, file_cache_key
 
 CHANNEL_ID = "@yashilqollar"
@@ -51,9 +52,9 @@ async def _is_subscribed(bot, tg_id: int) -> bool:
 
 def _event_header(p) -> str:
     date = timezone.localtime(p.date).strftime('%d.%m.%Y %H:%M')
-    text = f"🚀 <b>{escape(p.title)}</b>\n🗓 {date}"
+    text = f"<b>{escape(p.title)}</b>\n🗓 {date}"
     if p.location_name:
-        text += f" · 📍 {escape(p.location_name)}"
+        text += f"\n📍 {escape(p.location_name)}"
     text += "\n\n"
     if p.description:
         text += f"{escape(p.description)}\n\n"
@@ -64,7 +65,7 @@ def _event_header(p) -> str:
 
 async def show_events_menu(message: types.Message, state: FSMContext):
     await state.finish()
-    await message.answer(t("events_title"), reply_markup=get_events_menu())
+    await cards.send(message, "events", t("events_title"), get_events_menu(), lang=current_lang.get())
 
 
 async def list_upcoming_events(message: types.Message, state: FSMContext):

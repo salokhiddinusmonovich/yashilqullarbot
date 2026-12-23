@@ -31,8 +31,14 @@ def t(key: str, lang: str = None, **kwargs):
     return value
 
 
+# Прежние подписи кнопок: у людей на экране остаётся старая клавиатура, её нажатия должны работать.
+OLD_LABELS = {
+    "btn_join": ("🚀 Loyihaga qo‘shilish", "🚀 Присоединиться", "🚀 Join the team"),
+}
+
+
 def variants(key: str) -> list:
-    return list(dict.fromkeys(TEXTS[key][lang] for lang in LANGS))
+    return list(dict.fromkeys([TEXTS[key][lang] for lang in LANGS] + list(OLD_LABELS.get(key, ()))))
 
 
 def lang_from_telegram(language_code: str | None) -> str:
@@ -146,7 +152,8 @@ def rank_label(balance: int, lang=None):
 TEXTS = {
     # ── кнопки главного меню ──
     "btn_about": {"uz": "🌟 Biz haqimizda", "ru": "🌟 О нас", "en": "🌟 About us"},
-    "btn_join": {"uz": "🚀 Loyihaga qo‘shilish", "ru": "🚀 Присоединиться", "en": "🚀 Join the team"},
+    "btn_join": {"uz": "💬 Bizga yozish", "ru": "💬 Написать нам", "en": "💬 Contact us"},
+    "btn_shot": {"uz": "📸 Storis uchun ball", "ru": "📸 Баллы за сторис", "en": "📸 Points for a story"},
     "btn_qr": {"uz": "🌿 Mening QR-kodim", "ru": "🌿 Мой QR-код", "en": "🌿 My QR code"},
     "btn_guide": {"uz": "❓ Qo'llanma", "ru": "❓ Инструкция", "en": "❓ How it works"},
     "btn_profile": {"uz": "👤 Mening profilim", "ru": "👤 Мой профиль", "en": "👤 My profile"},
@@ -169,9 +176,9 @@ TEXTS = {
     "btn_open_app": {"uz": "📱 Ilovani ochish", "ru": "📱 Открыть приложение", "en": "📱 Open the app"},
     "btn_open_event_app": {"uz": "📱 Ilovada ko'rish", "ru": "📱 Открыть в приложении", "en": "📱 View in the app"},
     "app_intro": {
-        "uz": "📱 <b>Yashil Qo'llar ilovasi</b>\n\nTadbirlar rasmlari bilan, bir bosishda yozilish, QR-kod, reyting va profil — hammasi bir joyda.",
-        "ru": "📱 <b>Приложение Yashil Qo'llar</b>\n\nМероприятия с фото, запись в одно касание, QR-код, рейтинг и профиль — всё в одном месте.",
-        "en": "📱 <b>Yashil Qo'llar app</b>\n\nEvents with photos, one-tap registration, your QR code, leaderboard and profile — all in one place.",
+        "uz": "<b>Yashil Qo'llar ilovasi</b>\n\nTadbirlar, QR-kod, ballar, reyting va profilingiz bitta joyda.",
+        "ru": "<b>Приложение Yashil Qo'llar</b>\n\nМероприятия, QR-код, баллы, рейтинг и ваш профиль в одном месте.",
+        "en": "<b>Yashil Qo'llar app</b>\n\nEvents, your QR code, points, the leaderboard and your profile in one place.",
     },
 
     # ── общее ──
@@ -180,33 +187,17 @@ TEXTS = {
         "ru": "🌐 Tilni tanlang · Выберите язык · Choose your language",
         "en": "🌐 Tilni tanlang · Выберите язык · Choose your language",
     },
-    "lang_saved": {"uz": "✅ Til: O'zbekcha", "ru": "✅ Язык: Русский", "en": "✅ Language: English"},
-    "main_menu": {"uz": "🏠 Asosiy menyu", "ru": "🏠 Главное меню", "en": "🏠 Main menu"},
-    "back_to_main": {
-        "uz": "⬅️ Asosiy menyuga qaytdingiz",
-        "ru": "⬅️ Вы вернулись в главное меню",
-        "en": "⬅️ Back to the main menu",
-    },
+    "lang_saved": {"uz": "✅ Til: o'zbekcha", "ru": "✅ Язык: русский", "en": "✅ Language: English"},
+    "main_menu": {"uz": "Asosiy menyu 👇", "ru": "Главное меню 👇", "en": "Main menu 👇"},
+    "back_to_main": {"uz": "Asosiy menyu 👇", "ru": "Главное меню 👇", "en": "Main menu 👇"},
     "error_retry": {
-        "uz": "Xatolik yuz berdi. Iltimos, qaytadan urinib ko'ring.",
-        "ru": "Произошла ошибка. Пожалуйста, попробуйте ещё раз.",
+        "uz": "Nimadir xato ketdi. Yana bir marta urinib ko'ring.",
+        "ru": "Что-то пошло не так. Попробуйте ещё раз.",
         "en": "Something went wrong. Please try again.",
     },
-    "not_registered": {
-        "uz": "Siz hali ro'yxatdan o'tmagansiz. /start ni bosing ❗",
-        "ru": "Вы ещё не зарегистрированы. Нажмите /start ❗",
-        "en": "You're not registered yet. Press /start ❗",
-    },
-    "use_buttons": {
-        "uz": "Iltimos, pastdagi tugmalardan birini tanlang 👇",
-        "ru": "Пожалуйста, выберите вариант кнопкой ниже 👇",
-        "en": "Please choose one of the buttons below 👇",
-    },
-    "send_photo": {
-        "uz": "Iltimos, rasm yuboring! 📸",
-        "ru": "Пожалуйста, отправьте фото! 📸",
-        "en": "Please send a photo! 📸",
-    },
+    "not_registered": {"uz": "Avval ro'yxatdan o'ting: /start", "ru": "Сначала зарегистрируйтесь: /start", "en": "Please sign up first: /start"},
+    "use_buttons": {"uz": "Pastdagi tugmalardan birini tanlang 👇", "ru": "Выберите ответ кнопкой ниже 👇", "en": "Pick one of the buttons below 👇"},
+    "send_photo": {"uz": "Bu yerga rasm kerak. Rasm yuboring 📸", "ru": "Здесь нужно фото. Пришлите картинку 📸", "en": "A photo is needed here. Send a picture 📸"},
     "phone_use_button": {
         "uz": "Iltimos, pastdagi tugma orqali telefon raqamingizni yuboring 👇",
         "ru": "Пожалуйста, отправьте номер кнопкой ниже 👇",
@@ -230,9 +221,9 @@ TEXTS = {
 
     # ── /start ──
     "welcome_back": {
-        "uz": "👋 Salom, <b>{name}</b>! @YashilQollar oilasiga xush kelibsiz.",
-        "ru": "👋 Привет, <b>{name}</b>! Добро пожаловать в семью @YashilQollar.",
-        "en": "👋 Hi, <b>{name}</b>! Welcome to the @YashilQollar family.",
+        "uz": "Salom, <b>{name}</b>!\nNima qilamiz? Pastdan tanlang 👇",
+        "ru": "Привет, <b>{name}</b>!\nЧто делаем? Выберите ниже 👇",
+        "en": "Hi, <b>{name}</b>!\nWhat would you like to do? Pick below 👇",
     },
     # ── 🎂 дни рождения (tgbot/services/birthdays.py) ──
     "bday_ask": {
@@ -309,9 +300,9 @@ TEXTS = {
 
     # ── привязка аккаунта с сайта ──
     "ask_has_site_account": {
-        "uz": "👋 Assalomu alaykum!\n\nBizning saytimizda (yashilqollar.uz) allaqachon ro'yxatdan o'tganmisiz?",
-        "ru": "👋 Здравствуйте!\n\nВы уже зарегистрированы на нашем сайте (yashilqollar.uz)?",
-        "en": "👋 Hello!\n\nDo you already have an account on our website (yashilqollar.uz)?",
+        "uz": "Salom! Biz Yashil Qo'llar: shaharlarni birga tozalaymiz va daraxt ekamiz.\n\nyashilqollar.uz saytida hisobingiz bormi?",
+        "ru": "Привет! Мы Yashil Qo'llar: вместе убираем города и сажаем деревья.\n\nУ вас уже есть аккаунт на сайте yashilqollar.uz?",
+        "en": "Hi! We are Yashil Qo'llar: we clean up cities and plant trees together.\n\nDo you already have an account on yashilqollar.uz?",
     },
     "btn_has_site": {
         "uz": "✅ Ha, saytda ro'yxatdan o'tganman",
@@ -320,9 +311,9 @@ TEXTS = {
     },
     "btn_first_time": {"uz": "🆕 Yo'q, birinchi marta", "ru": "🆕 Нет, я здесь впервые", "en": "🆕 No, I'm new here"},
     "new_user_welcome": {
-        "uz": "👋 Salom, <b>{name}</b>! @YashilQollar oilasiga xush kelibsiz.\n\nRo'yxatdan o'tish uchun pastdagi tugmani bosing 👇",
-        "ru": "👋 Привет, <b>{name}</b>! Добро пожаловать в семью @YashilQollar.\n\nЧтобы зарегистрироваться, нажмите кнопку ниже 👇",
-        "en": "👋 Hi, <b>{name}</b>! Welcome to the @YashilQollar family.\n\nTap the button below to sign up 👇",
+        "uz": "Tanishganimizdan xursandmiz, <b>{name}</b>!\n\nRo'yxatdan o'tish bir daqiqa oladi. Pastdagi tugmani bosing 👇",
+        "ru": "Рады знакомству, <b>{name}</b>!\n\nРегистрация займёт минуту. Нажмите кнопку ниже 👇",
+        "en": "Nice to meet you, <b>{name}</b>!\n\nSigning up takes a minute. Tap the button below 👇",
     },
     "ask_site_email": {
         "uz": "Saytda ro'yxatdan o'tgan email manzilingizni yozing 👇",
@@ -548,27 +539,20 @@ TEXTS = {
         "en": "🎓 Where do you study? 👇",
     },
     "reg_ask_experience": {
-        "uz": "<b>Volontyorlik tajribangiz haqida batafsil ma'lumot bering:</b>\n\n"
-              "Qaysi tashkilotlarda bo'lgansiz va nima ishlar qilgansiz? Bu biz uchun juda muhim! 👇",
-        "ru": "<b>Расскажите о вашем волонтёрском опыте:</b>\n\n"
-              "В каких организациях были и чем занимались? Для нас это очень важно! 👇",
-        "en": "<b>Tell us about your volunteering experience:</b>\n\n"
-              "Which organizations were you in and what did you do? This matters a lot to us! 👇",
+        "uz": "Avval volontyorlik qilganmisiz? Qayerda va nima qilganingizni yozing 👇",
+        "ru": "Вы уже были волонтёром? Напишите, где и что делали 👇",
+        "en": "Have you volunteered before? Tell us where and what you did 👇",
     },
-    "reg_ask_photo": {
-        "uz": "📸 Profil rasmingizni yuklang",
-        "ru": "📸 Загрузите фото для профиля",
-        "en": "📸 Upload a profile photo",
-    },
+    "reg_ask_photo": {"uz": "📸 Profil uchun rasmingizni yuboring", "ru": "📸 Пришлите фото для профиля", "en": "📸 Send a photo for your profile"},
     "reg_ask_phone": {
-        "uz": "📱 Telefon raqamingizni yuboring — pastdagi tugmani bosing 👇",
-        "ru": "📱 Отправьте номер телефона — нажмите кнопку ниже 👇",
-        "en": "📱 Share your phone number — tap the button below 👇",
+        "uz": "📱 Telefon raqamingiz kerak. Pastdagi tugmani bosing 👇",
+        "ru": "📱 Нужен ваш номер телефона. Нажмите кнопку ниже 👇",
+        "en": "📱 We need your phone number. Tap the button below 👇",
     },
     "reg_other_phone": {
-        "uz": "⚠️ Bu boshqa odamning raqami ko'rinadi. Iltimos, faqat pastdagi tugma orqali O'ZINGIZNING raqamingizni yuboring 👇",
-        "ru": "⚠️ Похоже, это чужой номер. Отправьте СВОЙ номер кнопкой ниже 👇",
-        "en": "⚠️ That looks like someone else's number. Please share YOUR own number with the button below 👇",
+        "uz": "Bu boshqa odamning raqamiga o'xshaydi. O'z raqamingizni pastdagi tugma bilan yuboring 👇",
+        "ru": "Похоже, это чужой номер. Отправьте свой кнопкой ниже 👇",
+        "en": "That looks like someone else's number. Share your own with the button below 👇",
     },
     "reg_already": {
         "uz": "Siz allaqachon ro'yxatdan o'tgansiz ✅",
@@ -576,48 +560,36 @@ TEXTS = {
         "en": "You're already registered ✅",
     },
     "reg_done": {
-        "uz": "✅ Ro'yxatdan o'tish muvaffaqiyatli yakunlandi!",
-        "ru": "✅ Регистрация успешно завершена!",
-        "en": "✅ Registration complete!",
+        "uz": "✅ Tayyor, endi siz Yashil Qo'llar volontyorisiz!",
+        "ru": "✅ Готово, теперь вы волонтёр Yashil Qo'llar!",
+        "en": "✅ Done, you're now a Yashil Qo'llar volunteer!",
     },
 
     # ── о нас / контакты / магазин ──
     "about_text": {
-        "uz": "🌿 <b>Yashil Qo'llar</b> — barqaror kelajak sari!\n\n"
-              "Maqsadimiz — yoshlar orasida ekologik madaniyatni rivojlantirish. "
-              "Safimizda <b>{count}</b> faol ko'ngillilar bor! 💪",
-        "ru": "🌿 <b>Yashil Qo'llar</b> — к устойчивому будущему!\n\n"
-              "Наша цель — развивать экологическую культуру среди молодёжи. "
-              "В наших рядах <b>{count}</b> активных волонтёров! 💪",
-        "en": "🌿 <b>Yashil Qo'llar</b> — towards a sustainable future!\n\n"
-              "Our goal is to grow an eco-culture among young people. "
-              "We have <b>{count}</b> active volunteers! 💪",
+        "uz": "<b>Yashil Qo'llar</b> O'zbekiston yoshlarining ekologik jamoasi. Dam olish kunlari chiqindi yig'amiz va daraxt ekamiz. Biz <b>{count}</b> kishimiz.\n\nBirinchi marta kelish uchun tajriba shart emas.\n\n🌐 yashilqollar.uz\n📢 @yashilqollar",
+        "ru": "<b>Yashil Qo'llar</b> это экологическая команда молодёжи Узбекистана. По выходным убираем мусор и сажаем деревья. Нас <b>{count}</b>.\n\nЧтобы прийти впервые, опыт не нужен.\n\n🌐 yashilqollar.uz\n📢 @yashilqollar",
+        "en": "<b>Yashil Qo'llar</b> is an environmental team of young people in Uzbekistan. On weekends we pick up litter and plant trees. There are <b>{count}</b> of us.\n\nNo experience needed to come for the first time.\n\n🌐 yashilqollar.uz\n📢 @yashilqollar",
     },
     "partners_empty": {"uz": "Hozircha hamkorlar ro'yxati bo'sh.", "ru": "Список партнёров пока пуст.", "en": "No partners yet."},
-    "partners_title": {"uz": "🤝 <b>Hamkorlarimiz:</b>", "ru": "🤝 <b>Наши партнёры:</b>", "en": "🤝 <b>Our partners:</b>"},
+    "partners_title": {"uz": "<b>Hamkorlarimiz</b>", "ru": "<b>Наши партнёры</b>", "en": "<b>Our partners</b>"},
     "join_text": {
-        "uz": "🌱 <b>Barqaror kelajak uchun!</b>\n\n✨ Taklif yoki savollaringiz bormi?\n"
-              "👥 Jamoamizga qo‘shilishni xohlaysizmi?\n📩 Unda <b>@yqadmin</b> ga yozing\n\n"
-              "🤝 Hamkorlik bo‘yicha:\n📩 <b>@abdulboriyw</b> ga murojaat qiling",
-        "ru": "🌱 <b>Ради устойчивого будущего!</b>\n\n✨ Есть предложения или вопросы?\n"
-              "👥 Хотите в нашу команду?\n📩 Пишите <b>@yqadmin</b>\n\n"
-              "🤝 По вопросам партнёрства:\n📩 <b>@abdulboriyw</b>",
-        "en": "🌱 <b>For a sustainable future!</b>\n\n✨ Have ideas or questions?\n"
-              "👥 Want to join our team?\n📩 Write to <b>@yqadmin</b>\n\n"
-              "🤝 For partnerships:\n📩 <b>@abdulboriyw</b>",
+        "uz": "<b>Bizga yozing</b>\n\nSavol, taklif yoki jamoaga qo'shilish: @yqadmin\nHamkorlik: @abdulboriyw",
+        "ru": "<b>Напишите нам</b>\n\nВопрос, идея или хотите в команду: @yqadmin\nПартнёрство: @abdulboriyw",
+        "en": "<b>Contact us</b>\n\nQuestions, ideas or joining the team: @yqadmin\nPartnerships: @abdulboriyw",
     },
     "shop_soon": {"uz": "<b>🙃 Sahifa tayyorlanmoqda</b>", "ru": "<b>🙃 Раздел в разработке</b>", "en": "<b>🙃 Coming soon</b>"},
 
     # ── мероприятия ──
     "events_title": {
-        "uz": "🌱 <b>Tadbirlar</b>\n\n📅 <b>Kelgusi</b> — yozilish mumkin bo'lgan tadbirlar\n📜 <b>O'tgan</b> — arxiv",
-        "ru": "🌱 <b>Мероприятия</b>\n\n📅 <b>Предстоящие</b> — на них можно записаться\n📜 <b>Прошедшие</b> — архив",
-        "en": "🌱 <b>Events</b>\n\n📅 <b>Upcoming</b> — events you can register for\n📜 <b>Past</b> — archive",
+        "uz": "<b>Kelgusi tadbirlar</b>: bularga yozilish mumkin.\n<b>O'tgan tadbirlar</b>: qayerda bo'lganimizni ko'ring.",
+        "ru": "<b>Предстоящие</b>: сюда можно записаться.\n<b>Прошедшие</b>: посмотрите, где мы уже были.",
+        "en": "<b>Upcoming</b>: events you can sign up for.\n<b>Past</b>: see where we've been.",
     },
     "events_none": {
-        "uz": "😊 Sizning hududingizda hozircha yangi tadbirlar yo'q.\nKuzatib boring, tez orada e'lon qilinadi!",
-        "ru": "😊 В вашем регионе пока нет новых мероприятий.\nСледите за новостями — скоро объявим!",
-        "en": "😊 No upcoming events in your region yet.\nStay tuned — we'll announce soon!",
+        "uz": "Hududingizda hozircha tadbir yo'q. Yangisi chiqsa, bot sizga yozadi.",
+        "ru": "В вашем регионе пока нет мероприятий. Появится новое, бот вам напишет.",
+        "en": "No events in your region yet. When there's a new one, the bot will message you.",
     },
     "events_no_region": {
         "uz": "📍 Tadbirlar hudud bo'yicha ko'rsatiladi, lekin sizda hudud tanlanmagan.\n"
@@ -628,21 +600,17 @@ TEXTS = {
               "<b>👤 My profile → 📍 Change region</b>",
     },
     "event_seats": {"uz": "👥 <b>Joylar:</b> {count}/{max}", "ru": "👥 <b>Места:</b> {count}/{max}", "en": "👥 <b>Spots:</b> {count}/{max}"},
-    "event_already": {
-        "uz": "✅ <b>Siz bu tadbirga allaqachon yozilgansiz.</b>",
-        "ru": "✅ <b>Вы уже записаны на это мероприятие.</b>",
-        "en": "✅ <b>You're already registered for this event.</b>",
-    },
+    "event_already": {"uz": "✅ <b>Siz yozilgansiz</b>", "ru": "✅ <b>Вы записаны</b>", "en": "✅ <b>You're signed up</b>"},
     "event_full": {
-        "uz": "❌ <b>Afsuski, joylar tugadi.</b> Keyingi tadbirlarni kuzatib boring! 🌱",
-        "ru": "❌ <b>К сожалению, мест больше нет.</b> Следите за следующими мероприятиями! 🌱",
-        "en": "❌ <b>Sorry, no spots left.</b> Watch for upcoming events! 🌱",
+        "uz": "<b>Joy qolmadi.</b> Navbatga yozilishingiz mumkin: joy bo'shasa, sizga o'tadi.",
+        "ru": "<b>Мест не осталось.</b> Можно встать в очередь: освободится место, оно станет вашим.",
+        "en": "<b>No spots left.</b> You can join the waitlist: if a spot frees up, it's yours.",
     },
     # 📢 обязательная подписка на канал (tgbot/middlewares/subscription.py)
     "sub_gate": {
-        "uz": "👋 <b>Yashil Qo'llar</b> botiga xush kelibsiz!\n\nBotdan foydalanish uchun avval rasmiy kanalimizga obuna bo'ling — u yerda tadbirlar, yangiliklar va natijalar.\n\nObuna bo'lgach, <b>«✅ Obuna bo'ldim»</b> tugmasini bosing.",
-        "ru": "👋 Добро пожаловать в бот <b>Yashil Qo'llar</b>!\n\nЧтобы пользоваться ботом, сначала подпишитесь на наш официальный канал — там мероприятия, новости и итоги.\n\nПосле подписки нажмите <b>«✅ Я подписался»</b>.",
-        "en": "👋 Welcome to the <b>Yashil Qo'llar</b> bot!\n\nTo use the bot, please join our official channel first — events, news and results are posted there.\n\nAfter joining, tap <b>«✅ I've joined»</b>.",
+        "uz": "Salom! Bu <b>Yashil Qo'llar</b> boti.\n\nBoshlash uchun kanalimizga obuna bo'ling: tadbirlar va yangiliklar o'sha yerda chiqadi. Keyin <b>«✅ Obuna bo'ldim»</b> ni bosing.",
+        "ru": "Привет! Это бот <b>Yashil Qo'llar</b>.\n\nДля начала подпишитесь на наш канал: там выходят мероприятия и новости. Потом нажмите <b>«✅ Я подписался»</b>.",
+        "en": "Hi! This is the <b>Yashil Qo'llar</b> bot.\n\nFirst, join our channel: that's where events and news come out. Then tap <b>«✅ I've joined»</b>.",
     },
     "sub_btn_join": {"uz": "📢 Kanalga obuna bo'lish", "ru": "📢 Подписаться на канал", "en": "📢 Join the channel"},
     "sub_btn_check": {"uz": "✅ Obuna bo'ldim", "ru": "✅ Я подписался", "en": "✅ I've joined"},
@@ -652,86 +620,57 @@ TEXTS = {
         "en": "📢 Please join our channel first",
     },
     "sub_not_yet": {
-        "uz": "😕 Hali obuna bo'lmagansiz. «📢 Kanalga obuna bo'lish» tugmasini bosing, kanalda «Obuna bo'lish»ni bosing va qaytib keling.",
-        "ru": "😕 Вы ещё не подписаны. Нажмите «📢 Подписаться на канал», в канале — «Подписаться», и возвращайтесь.",
-        "en": "😕 You haven't joined yet. Tap «📢 Join the channel», press «Join» there and come back.",
+        "uz": "Hali obunani ko'rmayapmiz. Kanalni oching, «Obuna bo'lish»ni bosing va shu yerga qayting.",
+        "ru": "Пока не видим подписку. Откройте канал, нажмите «Подписаться» и вернитесь сюда.",
+        "en": "We don't see you in the channel yet. Open it, press «Join» and come back here.",
     },
     "sub_ok": {"uz": "✅ Rahmat! Xush kelibsiz", "ru": "✅ Спасибо! Добро пожаловать", "en": "✅ Thanks! Welcome"},
     # ⛔ записался и не пришёл → следующие 2 мероприятия нельзя (app_telegram/services.py, noshow_block)
     "event_noshow": {
-        "uz": "⛔ <b>Siz oldingi tadbirga yozilib, kelmadingiz.</b>\nShuning uchun keyingi <b>2 ta tadbirga</b> yozila olmaysiz — undan keyingisiga yana yozilishingiz mumkin.\n\nYozilgan bo'lsangiz, albatta keling — joyingiz boshqa volontyorga kerak edi 🌿",
-        "ru": "⛔ <b>Вы записались на прошлое мероприятие и не пришли.</b>\nПоэтому на <b>следующие 2 мероприятия</b> записаться нельзя — на следующее после них снова можно.\n\nЕсли записались — обязательно приходите: ваше место могло достаться другому волонтёру 🌿",
-        "en": "⛔ <b>You signed up for the previous event and didn't come.</b>\nSo you can't sign up for the <b>next 2 events</b> — from the one after them you can again.\n\nIf you sign up, please come — your spot could have gone to another volunteer 🌿",
+        "uz": "<b>Siz o'tgan tadbirga yozilib, kelmagansiz.</b>\nShu sababli keyingi 2 ta tadbirga yozilib bo'lmaydi, undan keyin yana mumkin.\n\nKelolmasangiz, oldindan xabar bering: joyingiz boshqaga nasib qiladi.",
+        "ru": "<b>Вы записались на прошлое мероприятие и не пришли.</b>\nПоэтому на 2 следующих записаться нельзя, потом снова можно.\n\nЕсли не получается прийти, предупредите заранее: место достанется другому.",
+        "en": "<b>You signed up for the last event and didn't come.</b>\nSo you can't join the next 2 events. After that you can again.\n\nIf you can't make it, tell us in advance so someone else gets the spot.",
     },
     "event_subscribe_first": {
-        "uz": "⚠️ <b>Ro'yxatdan o'tish uchun avval kanalimizga a'zo bo'ling!</b>\nKanalga a'zo bo'lib, qayta bosing.",
-        "ru": "⚠️ <b>Чтобы записаться, сначала подпишитесь на наш канал!</b>\nПосле подписки нажмите ещё раз.",
-        "en": "⚠️ <b>Please join our channel first to register!</b>\nAfter joining, tap again.",
+        "uz": "Yozilish uchun kanalimizga obuna bo'ling va tugmani qayta bosing.",
+        "ru": "Чтобы записаться, подпишитесь на наш канал и нажмите кнопку ещё раз.",
+        "en": "To sign up, join our channel and tap the button again.",
     },
     "btn_join_channel": {"uz": "📢 Kanalga a'zo bo'lish", "ru": "📢 Подписаться на канал", "en": "📢 Join the channel"},
-    "event_already_applied": {
-        "uz": "Siz allaqachon yozilgansiz. 👍",
-        "ru": "Вы уже записаны. 👍",
-        "en": "You're already registered. 👍",
-    },
-    "event_gone": {
-        "uz": "Bu tadbir endi mavjud emas.",
-        "ru": "Это мероприятие больше недоступно.",
-        "en": "This event is no longer available.",
-    },
+    "event_already_applied": {"uz": "Siz bu tadbirga yozilgansiz ✅", "ru": "Вы уже записаны на это мероприятие ✅", "en": "You're already signed up for this event ✅"},
+    "event_gone": {"uz": "Bu tadbir endi yo'q.", "ru": "Этого мероприятия больше нет.", "en": "This event is no longer available."},
     "event_other_region": {
-        "uz": "📍 Bu tadbir boshqa hudud uchun. Faqat o'z hududingizdagi tadbirlarga yozilish mumkin.",
-        "ru": "📍 Это мероприятие другого региона. Записываться можно только в своём регионе.",
-        "en": "📍 This event is for another region. You can only register for events in your own region.",
+        "uz": "Bu tadbir boshqa hududda. Faqat o'z hududingizdagi tadbirlarga yozilish mumkin.",
+        "ru": "Это мероприятие в другом регионе. Записаться можно только в своём.",
+        "en": "This event is in another region. You can only sign up in your own.",
     },
-    "event_no_seats": {"uz": "❌ Kechirasiz, joylar qolmagan.", "ru": "❌ Извините, мест не осталось.", "en": "❌ Sorry, no spots left."},
+    "event_no_seats": {"uz": "Joy qolmadi.", "ru": "Мест не осталось.", "en": "No spots left."},
     "event_accepted": {
-        "uz": "✅ <b>«{title}» tadbiriga yozildingiz!</b>\n\n"
-              "📌 Tadbir kuni <b>🌿 Mening QR-kodim</b> ni koordinatorga ko'rsating.",
-        "ru": "✅ <b>Вы записаны на «{title}»!</b>\n\n"
-              "📌 В день мероприятия покажите координатору <b>🌿 Мой QR-код</b>.",
-        "en": "✅ <b>You're registered for «{title}»!</b>\n\n"
-              "📌 On the event day show <b>🌿 My QR code</b> to the coordinator.",
+        "uz": "✅ <b>«{title}» tadbiriga yozildingiz</b>\n\nTadbirda <b>🌿 Mening QR-kodim</b> ni ochib, koordinatorga ko'rsating.\nKelolmasangiz, eslatmadagi tugma bilan xabar bering.",
+        "ru": "✅ <b>Вы записаны на «{title}»</b>\n\nНа месте откройте <b>🌿 Мой QR-код</b> и покажите координатору.\nЕсли не сможете прийти, предупредите кнопкой в напоминании.",
+        "en": "✅ <b>You're signed up for «{title}»</b>\n\nAt the event open <b>🌿 My QR code</b> and show it to the coordinator.\nIf you can't come, let us know with the button in the reminder.",
     },
-    "event_accepted_chat": {
-        "uz": "\n\n👥 Tadbir guruhiga qo'shiling: {link}\n🎓 Sertifikatlar tadbirdan keyin shu guruhga tashlanadi.",
-        "ru": "\n\n👥 Вступите в группу мероприятия: {link}\n🎓 Сертификаты публикуются в этой группе после мероприятия.",
-        "en": "\n\n👥 Join the event group: {link}\n🎓 Certificates are posted in this group after the event.",
-    },
-    "past_empty": {
-        "uz": "📜 O'tgan tadbirlar arxivi hozircha bo'sh.",
-        "ru": "📜 Архив прошедших мероприятий пока пуст.",
-        "en": "📜 No past events yet.",
-    },
+    "event_accepted_chat": {"uz": "\n\n👥 Tadbir guruhi: {link}", "ru": "\n\n👥 Группа мероприятия: {link}", "en": "\n\n👥 Event group: {link}"},
+    "past_empty": {"uz": "O'tgan tadbirlar hozircha yo'q.", "ru": "Прошедших мероприятий пока нет.", "en": "No past events yet."},
 
     # ── отзывы ──
     "fb_ask": {
-        "uz": "🙏 <b>{title}</b> tadbiri haqida fikringizni bilishni xohlaymiz!\n\nTadbirni 1 dan 5 gacha baholang:",
-        "ru": "🙏 Нам важно ваше мнение о мероприятии <b>{title}</b>!\n\nОцените его от 1 до 5:",
-        "en": "🙏 We'd love your feedback on <b>{title}</b>!\n\nRate it from 1 to 5:",
+        "uz": "<b>{title}</b> sizga qanday o'tdi? 1 dan 5 gacha baholang:",
+        "ru": "Как прошло мероприятие <b>{title}</b>? Поставьте оценку от 1 до 5:",
+        "en": "How was <b>{title}</b>? Rate it from 1 to 5:",
     },
     "fb_ask_comment": {
-        "uz": "Rahmat! Siz {rating}⭐ qo'ydingiz.\n\nEndi, iltimos, batafsil yozing:\n"
-              "• Nima yoqmadi yoki nima yaxshi bo'lmadi?\n• Nimani yaxshilash kerak deb o'ylaysiz?\n\n"
-              "Javobingizni bitta xabar sifatida yuboring 👇\n\nYozgingiz kelmasa — pastdagi tugmani bosing.",
-        "ru": "Спасибо! Вы поставили {rating}⭐.\n\nНапишите, пожалуйста, подробнее:\n"
-              "• Что не понравилось или прошло не так?\n• Что стоит улучшить?\n\n"
-              "Отправьте ответ одним сообщением 👇\n\nНе хотите писать — нажмите кнопку ниже.",
-        "en": "Thanks! You gave {rating}⭐.\n\nPlease tell us more:\n"
-              "• What didn't you like or what went wrong?\n• What should we improve?\n\n"
-              "Send your answer as one message 👇\n\nDon't want to write? Tap the button below.",
+        "uz": "Rahmat, bahoyingiz: {rating}⭐\n\nNimani yaxshilashimiz kerak? Bitta xabarda yozing.\nYozgingiz kelmasa, pastdagi tugmani bosing 👇",
+        "ru": "Спасибо, ваша оценка: {rating}⭐\n\nЧто нам стоит улучшить? Напишите одним сообщением.\nНе хочется писать, нажмите кнопку ниже 👇",
+        "en": "Thanks, your rating: {rating}⭐\n\nWhat should we improve? Write it in one message.\nDon't feel like writing? Tap the button below 👇",
     },
     "fb_thanks_nocomment": {
-        "uz": "✅ Bahoingiz uchun rahmat! (izohsiz saqlandi)\n\nIltimos, kerakli tugmani yana bir marta bosing 👇",
-        "ru": "✅ Спасибо за оценку! (сохранено без комментария)\n\nНажмите нужную кнопку ещё раз 👇",
-        "en": "✅ Thanks for rating! (saved without a comment)\n\nPlease tap the button you wanted once more 👇",
+        "uz": "✅ Bahoingiz uchun rahmat!\n\nKerakli tugmani yana bir marta bosing 👇",
+        "ru": "✅ Спасибо за оценку!\n\nНажмите нужную кнопку ещё раз 👇",
+        "en": "✅ Thanks for rating!\n\nTap the button you wanted once more 👇",
     },
-    "fb_thanks": {
-        "uz": "✅ Rahmat! Fikringiz uchun tashakkur, bu bizga yaxshilanishga yordam beradi. 🌿",
-        "ru": "✅ Спасибо за отзыв! Это помогает нам становиться лучше. 🌿",
-        "en": "✅ Thank you! Your feedback helps us get better. 🌿",
-    },
-    "fb_thanks_short": {"uz": "✅ Bahoingiz uchun rahmat! 🌿", "ru": "✅ Спасибо за оценку! 🌿", "en": "✅ Thanks for rating! 🌿"},
+    "fb_thanks": {"uz": "✅ Rahmat! Fikringizni albatta o'qiymiz.", "ru": "✅ Спасибо! Мы обязательно прочитаем.", "en": "✅ Thank you! We'll read it for sure."},
+    "fb_thanks_short": {"uz": "✅ Bahoingiz uchun rahmat!", "ru": "✅ Спасибо за оценку!", "en": "✅ Thanks for rating!"},
     "fb_no_comment": {"uz": "(izohsiz)", "ru": "(без комментария)", "en": "(no comment)"},
     "adm_new_feedback": {
         "uz": "📩 <b>Yangi fikr-mulohaza!</b>\n\n👤 <b>Kim:</b> {name} ({uname})\n🚀 <b>Tadbir:</b> {project}\n{stars} <b>({rating}/5)</b>\n\n💬 <i>{comment}</i>",
@@ -740,95 +679,67 @@ TEXTS = {
     },
 
     # ── профиль ──
-    "profile_menu_title": {
-        "uz": "👤 <b>Shaxsiy kabinet</b>\n\nKerakli bo'limni tanlang:",
-        "ru": "👤 <b>Личный кабинет</b>\n\nВыберите раздел:",
-        "en": "👤 <b>My account</b>\n\nChoose a section:",
-    },
+    "profile_menu_title": {"uz": "Profilingiz 👇", "ru": "Ваш профиль 👇", "en": "Your profile 👇"},
     "profile_card": {
-        "uz": "🌟 <b>SIZNING PROFILINGIZ</b>\n━━━━━━━━━━━━━━\n🎭 <b>Rol:</b> {role}\n🏆 <b>Daraja:</b> {rank}\n"
-              "💰 <b>Balans:</b> {balance} eko-ball\n📅 <b>Tadbirlar:</b> {events} ta\n━━━━━━━━━━━━━━\n"
-              "👤 <b>Ism:</b> {name}\n📞 <b>Tel:</b> {phone}\n📍 <b>Hudud:</b> {region}\n\n",
-        "ru": "🌟 <b>ВАШ ПРОФИЛЬ</b>\n━━━━━━━━━━━━━━\n🎭 <b>Роль:</b> {role}\n🏆 <b>Уровень:</b> {rank}\n"
-              "💰 <b>Баланс:</b> {balance} эко-баллов\n📅 <b>Мероприятий:</b> {events}\n━━━━━━━━━━━━━━\n"
-              "👤 <b>Имя:</b> {name}\n📞 <b>Тел:</b> {phone}\n📍 <b>Регион:</b> {region}\n\n",
-        "en": "🌟 <b>YOUR PROFILE</b>\n━━━━━━━━━━━━━━\n🎭 <b>Role:</b> {role}\n🏆 <b>Level:</b> {rank}\n"
-              "💰 <b>Balance:</b> {balance} eco-points\n📅 <b>Events:</b> {events}\n━━━━━━━━━━━━━━\n"
-              "👤 <b>Name:</b> {name}\n📞 <b>Phone:</b> {phone}\n📍 <b>Region:</b> {region}\n\n",
+        "uz": "<b>{name}</b>\n{role} · {region}\n\nBallar: <b>{balance}</b>\nDaraja: {rank}\nTadbirlar: <b>{events}</b>\nTelefon: {phone}\n\n",
+        "ru": "<b>{name}</b>\n{role} · {region}\n\nБаллы: <b>{balance}</b>\nУровень: {rank}\nМероприятия: <b>{events}</b>\nТелефон: {phone}\n\n",
+        "en": "<b>{name}</b>\n{role} · {region}\n\nPoints: <b>{balance}</b>\nLevel: {rank}\nEvents: <b>{events}</b>\nPhone: {phone}\n\n",
     },
     "profile_region_warning": {
-        "uz": "❗ <b>DIQQAT:</b> Siz hududingizni tanlamagansiz! Tadbirlarni ko'rish uchun "
-              "<b>«📍 Hududni o'zgartirish»</b> tugmasini bosing.\n\n",
-        "ru": "❗ <b>ВНИМАНИЕ:</b> вы не выбрали регион! Чтобы видеть мероприятия, нажмите "
-              "<b>«📍 Изменить регион»</b>.\n\n",
-        "en": "❗ <b>NOTE:</b> you haven't picked a region! To see events, tap "
-              "<b>«📍 Change region»</b>.\n\n",
+        "uz": "❗ Hudud tanlanmagan, shuning uchun tadbirlar ko'rinmaydi. <b>«📍 Hududni o'zgartirish»</b> ni bosing.\n\n",
+        "ru": "❗ Регион не выбран, поэтому мероприятия не видны. Нажмите <b>«📍 Изменить регион»</b>.\n\n",
+        "en": "❗ No region is set, so you can't see events. Tap <b>«📍 Change region»</b>.\n\n",
     },
-    "profile_events": {
-        "uz": "📜 <b>Ishtirok etgan tadbirlaringiz:</b>\n{list}\n\n🍀 <i>Yashil Qo'llar — birgalikda kuchmiz!</i>",
-        "ru": "📜 <b>Мероприятия, где вы участвовали:</b>\n{list}\n\n🍀 <i>Yashil Qo'llar — вместе мы сила!</i>",
-        "en": "📜 <b>Events you attended:</b>\n{list}\n\n🍀 <i>Yashil Qo'llar — together we're stronger!</i>",
-    },
+    "profile_events": {"uz": "<b>Qayerda bo'lgansiz</b>\n{list}", "ru": "<b>Где вы были</b>\n{list}", "en": "<b>Where you've been</b>\n{list}"},
     "profile_no_events": {
-        "uz": "Hali tadbirlarda qatnashmadingiz 🌿",
-        "ru": "Вы ещё не участвовали в мероприятиях 🌿",
-        "en": "You haven't attended any events yet 🌿",
+        "uz": "Hozircha hech qayerda. Birinchi tadbiringizni «🌱 Tadbirlar» bo'limidan tanlang.",
+        "ru": "Пока нигде. Выберите первое мероприятие в разделе «🌱 Мероприятия».",
+        "en": "Nowhere yet. Pick your first event in «🌱 Events».",
     },
     "ask_new_name": {
-        "uz": "✍️ <b>Yangi ism va familiyangizni kiriting:</b>",
-        "ru": "✍️ <b>Введите новое имя и фамилию:</b>",
-        "en": "✍️ <b>Enter your new first and last name:</b>",
+        "uz": "Yangi ism va familiyangizni yozing. Sertifikatda shunday chiqadi.",
+        "ru": "Напишите новое имя и фамилию. Так они будут в сертификате.",
+        "en": "Write your new first and last name. This is how they'll appear on certificates.",
     },
-    "name_saved": {"uz": "✅ <b>Ism o'zgartirildi:</b> {name}", "ru": "✅ <b>Имя изменено:</b> {name}", "en": "✅ <b>Name updated:</b> {name}"},
-    "ask_new_photo": {
-        "uz": "📸 <b>Profilingiz uchun yangi rasm yuboring:</b>",
-        "ru": "📸 <b>Отправьте новое фото для профиля:</b>",
-        "en": "📸 <b>Send a new profile photo:</b>",
-    },
-    "photo_saved": {"uz": "✅ <b>Profil rasmi yangilandi!</b>", "ru": "✅ <b>Фото профиля обновлено!</b>", "en": "✅ <b>Profile photo updated!</b>"},
-    "ask_new_region": {
-        "uz": "📍 <b>Yangi hududingizni tanlang:</b>",
-        "ru": "📍 <b>Выберите новый регион:</b>",
-        "en": "📍 <b>Choose your new region:</b>",
-    },
-    "region_saved": {"uz": "✅ <b>Hudud saqlandi:</b> {region}", "ru": "✅ <b>Регион сохранён:</b> {region}", "en": "✅ <b>Region saved:</b> {region}"},
+    "name_saved": {"uz": "✅ Saqlandi: <b>{name}</b>", "ru": "✅ Сохранено: <b>{name}</b>", "en": "✅ Saved: <b>{name}</b>"},
+    "ask_new_photo": {"uz": "📸 Profil uchun yangi rasm yuboring", "ru": "📸 Пришлите новое фото для профиля", "en": "📸 Send a new profile photo"},
+    "photo_saved": {"uz": "✅ Yangi rasm saqlandi", "ru": "✅ Новое фото сохранено", "en": "✅ New photo saved"},
+    "ask_new_region": {"uz": "📍 Hududingizni tanlang", "ru": "📍 Выберите свой регион", "en": "📍 Pick your region"},
+    "region_saved": {"uz": "✅ Saqlandi: <b>{region}</b>", "ru": "✅ Сохранено: <b>{region}</b>", "en": "✅ Saved: <b>{region}</b>"},
 
     # ── QR ──
     "qr_caption": {
-        "uz": "🌿 <b>Sizning shaxsiy eko-kodingiz!</b>\n\nTadbirga kelganingizda koordinatorga ko'rsating.",
-        "ru": "🌿 <b>Ваш личный эко-код!</b>\n\nПокажите его координатору, когда придёте на мероприятие.",
-        "en": "🌿 <b>Your personal eco code!</b>\n\nShow it to the coordinator when you arrive at the event.",
+        "uz": "<b>Sizning QR-kodingiz</b>\n\nTadbirda koordinatorga ko'rsating: u skaner qilgach, sizga 10 ball tushadi.",
+        "ru": "<b>Ваш QR-код</b>\n\nПокажите его координатору на мероприятии: он отсканирует, и вам придут 10 баллов.",
+        "en": "<b>Your QR code</b>\n\nShow it to the coordinator at the event: once it's scanned, you get 10 points.",
     },
     "qr_no_rights": {
-        "uz": "❌ Sizda skanerlash huquqi yo'q! Bu imkoniyat faqat ishchi guruh uchun.",
-        "ru": "❌ У вас нет права сканировать! Это только для команды организаторов.",
-        "en": "❌ You don't have permission to scan! This is for the team only.",
+        "uz": "QR-kodni faqat koordinatorlar skaner qiladi.",
+        "ru": "Сканировать QR-коды могут только координаторы.",
+        "en": "Only coordinators can scan QR codes.",
     },
-    "qr_user_not_found": {"uz": "❌ Foydalanuvchi topilmadi!", "ru": "❌ Пользователь не найден!", "en": "❌ User not found!"},
+    "qr_user_not_found": {"uz": "Bunday volontyor topilmadi.", "ru": "Такого волонтёра нет в базе.", "en": "This volunteer wasn't found."},
     "qr_wrong_region": {'uz': "⛔️ <b>{name}</b> — {pregion}dan. «{project}» esa {eregion} tadbiri.\nBoshqa hudud odamini belgilab bo'lmaydi — bu xato. Agar u ko'chib o'tgan bo'lsa, avval profilidagi hududni o'zgartiring.", 'ru': '⛔️ <b>{name}</b> — из региона {pregion}, а «{project}» — мероприятие региона {eregion}.\nОтмечать человека из другого региона нельзя — это ошибка. Если он переехал, сначала смените регион в его профиле.', 'en': "⛔️ <b>{name}</b> is from {pregion}, but «{project}» is a {eregion} event.\nYou can't mark someone from another region — it's a mistake. If they moved, change the region in their profile first."},
     "qr_wrong_region_short": {'uz': "⛔️ Bu odam {pregion}dan, tadbir esa {eregion}da. Boshqa hudud — belgilab bo'lmaydi.", 'ru': '⛔️ Человек из региона {pregion}, а мероприятие — {eregion}. Другой регион — отметить нельзя.', 'en': "⛔️ This person is from {pregion}, the event is in {eregion}. Another region — can't mark."},
     "qr_no_project": {
-        "uz": "❌ {region}: faol tadbir topilmadi!",
-        "ru": "❌ {region}: активных мероприятий нет!",
-        "en": "❌ {region}: no active events!",
+        "uz": "{region}: hozir faol tadbir yo'q.",
+        "ru": "{region}: сейчас нет активных мероприятий.",
+        "en": "{region}: there are no active events right now.",
     },
     "qr_already": {
-        "uz": "⚠️ <b>{name}</b> «{project}» tadbirida allaqachon tasdiqlangan!",
-        "ru": "⚠️ <b>{name}</b> уже отмечен на «{project}»!",
-        "en": "⚠️ <b>{name}</b> is already checked in for «{project}»!",
+        "uz": "<b>{name}</b> «{project}» tadbirida allaqachon belgilangan.",
+        "ru": "<b>{name}</b> уже отмечен(а) на «{project}».",
+        "en": "<b>{name}</b> is already checked in for «{project}».",
     },
     "qr_success": {
-        "uz": "✅ <b>Tayyor!</b>\n{name} kelgani tasdiqlandi.\n📅 <b>Tadbir:</b> {project}{note}\n"
-              "💰 <b>Yangi balans:</b> {balance} ball\n👤 <b>Skaner qildi:</b> {scanner} ({role})",
-        "ru": "✅ <b>Готово!</b>\nУчастие <b>{name}</b> подтверждено.\n📅 <b>Мероприятие:</b> {project}{note}\n"
-              "💰 <b>Новый баланс:</b> {balance} баллов\n👤 <b>Сканировал:</b> {scanner} ({role})",
-        "en": "✅ <b>Done!</b>\n<b>{name}</b> is checked in.\n📅 <b>Event:</b> {project}{note}\n"
-              "💰 <b>New balance:</b> {balance} points\n👤 <b>Scanned by:</b> {scanner} ({role})",
+        "uz": "✅ <b>{name}</b> keldi\n\nTadbir: {project}{note}\nBalans: <b>{balance}</b>\nBelgiladi: {scanner} ({role})",
+        "ru": "✅ <b>{name}</b> на месте\n\nМероприятие: {project}{note}\nБаланс: <b>{balance}</b>\nОтметил(а): {scanner} ({role})",
+        "en": "✅ <b>{name}</b> is here\n\nEvent: {project}{note}\nBalance: <b>{balance}</b>\nChecked in by: {scanner} ({role})",
     },
     "qr_auto_added": {
-        "uz": "\n➕ <i>Tadbirga yozilmagan edi — avtomatik qo'shildi.</i>",
-        "ru": "\n➕ <i>Не был записан на мероприятие — добавлен автоматически.</i>",
-        "en": "\n➕ <i>Wasn't registered for the event — added automatically.</i>",
+        "uz": "\n<i>Yozilmagan edi, bot o'zi qo'shdi.</i>",
+        "ru": "\n<i>Записи не было, бот добавил сам.</i>",
+        "en": "\n<i>Wasn't signed up, so the bot added them.</i>",
     },
     "attended_moved": {
         "uz": "✏️ <b>Tuzatish:</b> siz <b>«{project}»</b> tadbirida qatnashgansiz — skanerda xato bilan boshqa tadbir tanlangan edi. Ballaringiz joyida: <b>{balance} ball</b>.",
@@ -836,78 +747,33 @@ TEXTS = {
         "en": "✏️ <b>Correction:</b> you took part in <b>«{project}»</b> — a different event was selected by mistake when scanning. Your points are safe: <b>{balance}</b>.",
     },
     "attended_notify": {
-        "uz": "🌟 <b>«{project}» tadbirida ishtirok etganingiz tasdiqlandi!</b>\n\n"
-              "Sizga 10 ball berildi. Hozirgi balansingiz: <b>{balance} ball</b>.\n"
-              "🎓 Sertifikatingiz tadbirdan keyin tadbir guruhiga tashlanadi.\n\nRahmat, tabiat himoyachisi! 🌿",
-        "ru": "🌟 <b>Ваше участие в «{project}» подтверждено!</b>\n\n"
-              "Вам начислено 10 баллов. Текущий баланс: <b>{balance} баллов</b>.\n"
-              "🎓 Сертификат опубликуем в группе мероприятия после его окончания.\n\nСпасибо, защитник природы! 🌿",
-        "en": "🌟 <b>Your attendance at «{project}» is confirmed!</b>\n\n"
-              "You got 10 points. Current balance: <b>{balance} points</b>.\n"
-              "🎓 Your certificate will be posted in the event group after the event.\n\nThank you, nature guardian! 🌿",
+        "uz": "<b>Kelganingiz uchun rahmat!</b>\n«{project}»: +10 ball. Balansingiz: <b>{balance}</b>.\n\nSertifikat ertaga ertalab shu yerga keladi.",
+        "ru": "<b>Спасибо, что пришли!</b>\n«{project}»: +10 баллов. Ваш баланс: <b>{balance}</b>.\n\nСертификат придёт сюда завтра утром.",
+        "en": "<b>Thank you for coming!</b>\n«{project}»: +10 points. Your balance: <b>{balance}</b>.\n\nYour certificate will arrive here tomorrow morning.",
     },
 
     # ── уведомления из админки сайта ──
     "role_promo": {
-        "uz": "🎉 <b>Tabriklaymiz!</b>\n\nSizga <b>{role}</b> maqomi berildi! 🧭\n\n"
-              "📖 Skaner qilish va boshqa imkoniyatlar — /help\n\nYashil Qo'llar jamoasi siz bilan faxrlanadi! 🌿",
-        "ru": "🎉 <b>Поздравляем!</b>\n\nВам присвоен статус <b>{role}</b>! 🧭\n\n"
-              "📖 Как сканировать и что ещё можно — /help\n\nКоманда Yashil Qo'llar гордится вами! 🌿",
-        "en": "🎉 <b>Congratulations!</b>\n\nYou've been given the <b>{role}</b> role! 🧭\n\n"
-              "📖 How to scan and what else you can do — /help\n\nThe Yashil Qo'llar team is proud of you! 🌿",
+        "uz": "<b>Tabriklaymiz!</b> Endi siz jamoadasiz: <b>{role}</b>.\n\nQR-kodni qanday skaner qilish va yana nimalar mumkinligi: /help",
+        "ru": "<b>Поздравляем!</b> Теперь вы в команде: <b>{role}</b>.\n\nКак сканировать QR-коды и что ещё вам доступно: /help",
+        "en": "<b>Congratulations!</b> You're on the team now: <b>{role}</b>.\n\nHow to scan QR codes and what else you can do: /help",
     },
     "new_event_invite": {
-        "uz": "👋 Salom, {name}!\n\n<b>{title}</b> tadbiri rejalashtirilgan! ✨\n\n"
-              "1️⃣ «🌱 Tadbirlar» bo'limiga kiring.\n2️⃣ «📅 Kelgusi tadbirlar» tugmasini bosing.\n"
-              "3️⃣ Tadbir ostidagi «✅ Ro'yxatdan o'tish» tugmasini bosing.\n\nSizni kutib qolamiz! 🌿",
-        "ru": "👋 Привет, {name}!\n\nЗапланировано мероприятие <b>{title}</b>! ✨\n\n"
-              "1️⃣ Откройте «🌱 Мероприятия».\n2️⃣ Нажмите «📅 Предстоящие».\n"
-              "3️⃣ Под мероприятием нажмите «✅ Записаться».\n\nЖдём вас! 🌿",
-        "en": "👋 Hi, {name}!\n\nA new event is planned: <b>{title}</b>! ✨\n\n"
-              "1️⃣ Open «🌱 Events».\n2️⃣ Tap «📅 Upcoming events».\n"
-              "3️⃣ Tap «✅ Register» under the event.\n\nSee you there! 🌿",
+        "uz": "Salom, {name}! Yangi tadbir: <b>{title}</b>\n\nYozilish: «🌱 Tadbirlar» → «📅 Kelgusi tadbirlar» → «✅ Ro'yxatdan o'tish».",
+        "ru": "Привет, {name}! Новое мероприятие: <b>{title}</b>\n\nЗаписаться: «🌱 Мероприятия» → «📅 Предстоящие» → «✅ Записаться».",
+        "en": "Hi, {name}! New event: <b>{title}</b>\n\nTo sign up: «🌱 Events» → «📅 Upcoming events» → «✅ Register».",
     },
     "remind_region": {
-        "uz": "👋 <b>Salom!</b>\n\n⚠️ Siz @YashilQollar botida hali o'z hududingizni to'g'ri tanlamagansiz.\n"
-              "Tadbirlarni ko'rish uchun hududni tugmalar orqali ko'rsatish <b>shart</b>! ❗\n\n"
-              "⚙️ <b>Nima qilish kerak:</b>\n<b>«👤 Mening profilim»</b> ➡️ <b>«📍 Hududni o'zgartirish»</b> "
-              "tugmasini bosing va hududingizni <b>tugmalar orqali</b> tanlang. 🌿",
-        "ru": "👋 <b>Привет!</b>\n\n⚠️ В боте @YashilQollar у вас не выбран корректный регион.\n"
-              "Чтобы видеть мероприятия, регион <b>обязательно</b> нужно выбрать кнопкой! ❗\n\n"
-              "⚙️ <b>Что сделать:</b>\n<b>«👤 Мой профиль»</b> ➡️ <b>«📍 Изменить регион»</b> "
-              "и выберите регион <b>кнопкой</b>. 🌿",
-        "en": "👋 <b>Hi!</b>\n\n⚠️ You haven't picked a valid region in the @YashilQollar bot yet.\n"
-              "To see events you <b>must</b> choose your region with the buttons! ❗\n\n"
-              "⚙️ <b>What to do:</b>\n<b>«👤 My profile»</b> ➡️ <b>«📍 Change region»</b> "
-              "and pick your region <b>using the buttons</b>. 🌿",
+        "uz": "Salom! Botda hududingiz tanlanmagan, shuning uchun yaqin tadbirlarni ko'rmayapsiz.\n\n«👤 Mening profilim» → «📍 Hududni o'zgartirish» ni bosing va ro'yxatdan tanlang.",
+        "ru": "Привет! В боте не выбран ваш регион, поэтому вы не видите мероприятия рядом.\n\nНажмите «👤 Мой профиль» → «📍 Изменить регион» и выберите из списка.",
+        "en": "Hi! Your region isn't set in the bot, so you can't see events near you.\n\nTap «👤 My profile» → «📍 Change region» and pick it from the list.",
     },
 
     # ── админ-панель в боте ──
     "adm_menu": {
-        "uz": "🛠 <b>Admin panel</b>\n\n"
-              "📅 <b>Tadbirlar</b> — qatnashchilar, Excel, odam qo'shish, xabar yuborish\n"
-              "🔎 <b>Qidirish</b> — odamni topish, rol yoki adminlik berish\n"
-              "📋 <b>Kelganlar hisoboti</b> — kim keldi: kun/hafta/oy, hudud bo'yicha, Excel\n"
-              "🎙 <b>Buyruq</b> — yozing yoki aytib yuboring: «bugun toshkent excel»\n"
-              "📥 <b>Excel</b> — barcha foydalanuvchilar ro'yxati\n"
-              "📢 <b>Rassilka</b> — hammaga xabar yuborish yo'riqnomasi\n\n"
-              "👇 Bo'limni tanlang",
-        "ru": "🛠 <b>Админ-панель</b>\n\n"
-              "📅 <b>Мероприятия</b> — участники, Excel, добавить человека, написать участникам\n"
-              "🔎 <b>Поиск</b> — найти человека, выдать роль или админку\n"
-              "📋 <b>Отчёт: кто пришёл</b> — за день/неделю/месяц, по региону, Excel\n"
-              "🎙 <b>Команда</b> — напишите или продиктуйте: «сегодня ташкент excel»\n"
-              "📥 <b>Excel</b> — список всех пользователей\n"
-              "📢 <b>Рассылка</b> — как отправить сообщение всем\n\n"
-              "👇 Выберите раздел",
-        "en": "🛠 <b>Admin panel</b>\n\n"
-              "📅 <b>Events</b> — participants, Excel, add a person, message participants\n"
-              "🔎 <b>Search</b> — find a person, give a role or admin rights\n"
-              "📋 <b>Attendance report</b> — who came: day/week/month, by region, Excel\n"
-              "🎙 <b>Command</b> — type or dictate: «today tashkent excel»\n"
-              "📥 <b>Excel</b> — list of all users\n"
-              "📢 <b>Broadcast</b> — how to message everyone\n\n"
-              "👇 Choose a section",
+        "uz": "<b>Admin panel</b>\n\n<b>Tadbirlar</b>: qatnashchilar, Excel, odam qo'shish, xabar\n<b>Qidirish</b>: odamni topish, rol yoki adminlik berish\n<b>Kelganlar hisoboti</b>: davr va hudud bo'yicha\n<b>Buyruq</b>: yozing yoki ayting, masalan «bugun toshkent excel»\n<b>Excel</b>: barcha foydalanuvchilar\n<b>Rassilka</b>: hammaga qanday yozish",
+        "ru": "<b>Админ-панель</b>\n\n<b>Мероприятия</b>: участники, Excel, добавить человека, написать всем\n<b>Поиск</b>: найти человека, дать роль или админку\n<b>Отчёт</b>: кто пришёл, по дням и регионам\n<b>Команда</b>: напишите или скажите, например «сегодня ташкент excel»\n<b>Excel</b>: все пользователи\n<b>Рассылка</b>: как написать всем",
+        "en": "<b>Admin panel</b>\n\n<b>Events</b>: participants, Excel, add a person, message everyone\n<b>Search</b>: find a person, give a role or admin rights\n<b>Attendance report</b>: who came, by period and region\n<b>Command</b>: type or say it, e.g. «today tashkent excel»\n<b>Excel</b>: all users\n<b>Broadcast</b>: how to message everyone",
     },
     "adm_btn_report": {"uz": "📋 Kelganlar hisoboti", "ru": "📋 Отчёт: кто пришёл", "en": "📋 Attendance report"},
     "rep_pick_period": {"uz": "📋 <b>Kelganlar hisoboti</b>\n\n1/2 · Qaysi davr?", "ru": "📋 <b>Отчёт: кто пришёл</b>\n\n1/2 · За какой период?",
@@ -1000,29 +866,39 @@ TEXTS = {
     "cmd_found": {"uz": "🔎 Topildi: {n}", "ru": "🔎 Найдено: {n}", "en": "🔎 Found: {n}"},
     "btn_invite": {"uz": "👥 Do'stni taklif qilish", "ru": "👥 Пригласить друга", "en": "👥 Invite a friend"},
     "invite_text": {
-        "uz": "👥 <b>Do'stlaringizni taklif qiling!</b>\n\nDo'stingiz shu havola orqali ro'yxatdan o'tib, <b>birinchi tadbirga kelganda</b> sizga <b>+{bonus} ball</b> beriladi.\n\n🔗 Sizning havolangiz:\n{link}\n\n📊 Taklif qilganlar: <b>{invited}</b> · kelganlar: <b>{joined}</b> · bonus: <b>+{earned}</b>",
-        "ru": "👥 <b>Приглашайте друзей!</b>\n\nКогда друг зарегистрируется по этой ссылке и <b>придёт на первое мероприятие</b>, вы получите <b>+{bonus} баллов</b>.\n\n🔗 Ваша ссылка:\n{link}\n\n📊 Приглашено: <b>{invited}</b> · пришли: <b>{joined}</b> · бонус: <b>+{earned}</b>",
-        "en": "👥 <b>Invite your friends!</b>\n\nWhen a friend signs up with this link and <b>comes to their first event</b>, you get <b>+{bonus} points</b>.\n\n🔗 Your link:\n{link}\n\n📊 Invited: <b>{invited}</b> · came: <b>{joined}</b> · bonus: <b>+{earned}</b>",
+        "uz": "Do'stingizga shu havolani yuboring. U ro'yxatdan o'tib, birinchi tadbiriga kelganda sizga <b>+{bonus} ball</b> tushadi.\n\n{link}\n\nTaklif qilganlaringiz: <b>{invited}</b>, tadbirga kelgani: <b>{joined}</b>, ballaringiz: <b>+{earned}</b>",
+        "ru": "Отправьте другу эту ссылку. Когда он зарегистрируется и впервые придёт на мероприятие, вам придут <b>+{bonus} баллов</b>.\n\n{link}\n\nПриглашено: <b>{invited}</b>, пришли: <b>{joined}</b>, ваши баллы: <b>+{earned}</b>",
+        "en": "Send this link to a friend. When they sign up and come to their first event, you get <b>+{bonus} points</b>.\n\n{link}\n\nInvited: <b>{invited}</b>, came: <b>{joined}</b>, your points: <b>+{earned}</b>",
     },
     "invite_btn_share": {"uz": "📤 Do'stga yuborish", "ru": "📤 Отправить другу", "en": "📤 Send to a friend"},
-    "invite_share_text": {"uz": "Yashil Qo'llar volontyorlariga qo'shil! 🌿 Birga daraxt ekamiz va shaharni tozalaymiz.",
-                          "ru": "Присоединяйся к волонтёрам Yashil Qo'llar! 🌿 Вместе сажаем деревья и убираем город.",
-                          "en": "Join Yashil Qo'llar volunteers! 🌿 Let's plant trees and clean up the city together."},
-    "ref_bonus": {"uz": "🎉 Siz taklif qilgan <b>{name}</b> birinchi tadbiriga keldi! Sizga <b>+{bonus} ball</b>. Balans: <b>{balance}</b>.",
-                  "ru": "🎉 Приглашённый вами <b>{name}</b> пришёл на первое мероприятие! Вам <b>+{bonus} баллов</b>. Баланс: <b>{balance}</b>.",
-                  "en": "🎉 <b>{name}</b>, whom you invited, came to their first event! <b>+{bonus} points</b> for you. Balance: <b>{balance}</b>."},
-    "rem_day": {"uz": "⏰ <b>Ertaga tadbir!</b>\n\n🌱 <b>{title}</b>\n🗓 {date}, {time}\n📍 {place}\n\n📌 QR-kodingizni tayyorlab qo'ying. Kela olmasangiz — pastdagi tugmani bosing, joyingizni boshqa volontyorga beramiz.",
-                "ru": "⏰ <b>Завтра мероприятие!</b>\n\n🌱 <b>{title}</b>\n🗓 {date}, {time}\n📍 {place}\n\n📌 Приготовьте QR-код. Если не сможете прийти — нажмите кнопку ниже, место отдадим другому волонтёру.",
-                "en": "⏰ <b>Event tomorrow!</b>\n\n🌱 <b>{title}</b>\n🗓 {date}, {time}\n📍 {place}\n\n📌 Have your QR code ready. Can't make it? Tap the button below and we'll give your spot to someone else."},
-    "rem_2h": {"uz": "⏳ <b>2 soatdan keyin boshlanadi!</b>\n\n🌱 <b>{title}</b>\n🕐 {time} · 📍 {place}\n\nQR-kodni koordinatorga ko'rsatishni unutmang. Ko'rishguncha! 🌿",
-               "ru": "⏳ <b>Начало через 2 часа!</b>\n\n🌱 <b>{title}</b>\n🕐 {time} · 📍 {place}\n\nНе забудьте показать QR-код координатору. До встречи! 🌿",
-               "en": "⏳ <b>Starts in 2 hours!</b>\n\n🌱 <b>{title}</b>\n🕐 {time} · 📍 {place}\n\nDon't forget to show your QR code to the coordinator. See you! 🌿"},
+    "invite_share_text": {
+        "uz": "Yashil Qo'llar bilan birga chiqindi yig'amiz va daraxt ekamiz. Sen ham kel!",
+        "ru": "Мы с Yashil Qo'llar убираем мусор и сажаем деревья. Приходи с нами!",
+        "en": "We pick up litter and plant trees with Yashil Qo'llar. Come along!",
+    },
+    "ref_bonus": {
+        "uz": "Do'stingiz <b>{name}</b> birinchi tadbiriga keldi. Sizga <b>+{bonus} ball</b>, balans: <b>{balance}</b>.",
+        "ru": "Ваш друг <b>{name}</b> впервые пришёл на мероприятие. Вам <b>+{bonus} баллов</b>, баланс: <b>{balance}</b>.",
+        "en": "Your friend <b>{name}</b> came to their first event. <b>+{bonus} points</b> for you, balance: <b>{balance}</b>.",
+    },
+    "rem_day": {
+        "uz": "<b>Ertaga ko'rishamiz: {title}</b>\n\n🗓 {date}, {time}\n📍 {place}\n\nKelolmasangiz, pastdagi tugmani bosing: joyingiz boshqaga o'tadi.",
+        "ru": "<b>Завтра увидимся: {title}</b>\n\n🗓 {date}, {time}\n📍 {place}\n\nЕсли не сможете прийти, нажмите кнопку ниже: место достанется другому.",
+        "en": "<b>See you tomorrow: {title}</b>\n\n🗓 {date}, {time}\n📍 {place}\n\nIf you can't come, tap the button below so someone else gets the spot.",
+    },
+    "rem_2h": {
+        "uz": "<b>2 soatdan keyin boshlaymiz: {title}</b>\n\n🕐 {time}\n📍 {place}\n\nQR-kodingizni koordinatorga ko'rsatishni unutmang.",
+        "ru": "<b>Начинаем через 2 часа: {title}</b>\n\n🕐 {time}\n📍 {place}\n\nНе забудьте показать QR-код координатору.",
+        "en": "<b>We start in 2 hours: {title}</b>\n\n🕐 {time}\n📍 {place}\n\nDon't forget to show your QR code to the coordinator.",
+    },
     "rem_group": {"uz": "\n👥 Guruh: {link}", "ru": "\n👥 Группа: {link}", "en": "\n👥 Group: {link}"},
     "rem_btn_qr": {"uz": "🌿 QR-kod", "ru": "🌿 QR-код", "en": "🌿 QR code"},
     "rem_btn_no": {"uz": "❌ Kelolmayman", "ru": "❌ Не смогу", "en": "❌ Can't come"},
-    "rem_cancelled": {"uz": "👌 Tushunarli, «{title}» dagi joyingiz bo'shatildi. Keyingi safar kutamiz! 🌿",
-                      "ru": "👌 Понятно, ваше место на «{title}» освобождено. Ждём в следующий раз! 🌿",
-                      "en": "👌 Got it, your spot at «{title}» is freed. See you next time! 🌿"},
+    "rem_cancelled": {
+        "uz": "Xabar berganingiz uchun rahmat. «{title}» dagi joyingiz bo'shatildi. Keyingisida kutamiz!",
+        "ru": "Спасибо, что предупредили. Ваше место на «{title}» освобождено. Ждём на следующем!",
+        "en": "Thanks for letting us know. Your spot at «{title}» is free now. See you at the next one!",
+    },
     "rem_cant_cancel": {"uz": "✅ Siz bu tadbirga allaqachon kelgansiz.", "ru": "✅ Вы уже отмечены на этом мероприятии.", "en": "✅ You're already checked in for this event."},
     "rem_not_found": {"uz": "Bu tadbirga yozilmagansiz.", "ru": "Вы не записаны на это мероприятие.", "en": "You're not signed up for this event."},
     "adm_btn_noshow": {"uz": "🚫 Kelmaganlar / kelolmayman", "ru": "🚫 Не пришли / отказались", "en": "🚫 No-shows / cancelled"},
@@ -1057,14 +933,21 @@ TEXTS = {
     "cv_caption": {"uz": "📄 <b>Volontyorlik faoliyati</b> — barcha tadbirlaringiz, sanalar va sertifikat raqamlari. Universitet, ish yoki grant uchun ilova qiling.",
                    "ru": "📄 <b>Волонтёрская деятельность</b> — все ваши мероприятия, даты и номера сертификатов. Прикладывайте для вуза, работы или гранта.",
                    "en": "📄 <b>Volunteer record</b> — all your events, dates and certificate numbers. Attach it for university, jobs or grants."},
-    "cert_caption": {"uz": "🎓 <b>«{title}»</b> tadbirida qatnashganingiz uchun sertifikat!\n№ {number}\n\nRahmat, tabiat himoyachisi! 🌿 Barcha sertifikatlaringiz: /sertifikat",
-                     "ru": "🎓 Сертификат за участие в <b>«{title}»</b>!\n№ {number}\n\nСпасибо, защитник природы! 🌿 Все ваши сертификаты: /sertifikat",
-                     "en": "🎓 Your certificate for taking part in <b>«{title}»</b>!\n№ {number}\n\nThank you, nature defender! 🌿 All your certificates: /sertifikat"},
-    "cert_list": {"uz": "🎓 <b>Sertifikatlaringiz</b> — {n} ta. Kerakligini bosing, bot PDF yuboradi.\n📄 Hammasi bitta hujjatda: /cv", "ru": "🎓 <b>Ваши сертификаты</b> — {n}. Нажмите нужный — бот пришлёт PDF.\n📄 Всё одним документом: /cv",
-                  "en": "🎓 <b>Your certificates</b> — {n}. Tap one and the bot sends the PDF.\n📄 Everything in one document: /cv"},
-    "cert_none": {"uz": "🎓 Hozircha sertifikat yo'q. Sertifikat tadbirda QR-kodingiz skaner qilingandan keyin paydo bo'ladi.",
-                  "ru": "🎓 Сертификатов пока нет. Сертификат появляется, когда на мероприятии отсканировали ваш QR-код.",
-                  "en": "🎓 No certificates yet. A certificate appears once your QR code is scanned at an event."},
+    "cert_caption": {
+        "uz": "Sertifikatingiz tayyor: <b>«{title}»</b>\n№ {number}\n\nBarcha sertifikatlar: /sertifikat",
+        "ru": "Ваш сертификат готов: <b>«{title}»</b>\n№ {number}\n\nВсе сертификаты: /sertifikat",
+        "en": "Your certificate is ready: <b>«{title}»</b>\n№ {number}\n\nAll certificates: /sertifikat",
+    },
+    "cert_list": {
+        "uz": "<b>Sertifikatlaringiz: {n}</b>\nKeraklisini bosing, PDF keladi. Hammasi bitta hujjatda: /cv",
+        "ru": "<b>Ваши сертификаты: {n}</b>\nНажмите нужный, придёт PDF. Всё одним документом: /cv",
+        "en": "<b>Your certificates: {n}</b>\nTap one to get the PDF. Everything in one document: /cv",
+    },
+    "cert_none": {
+        "uz": "Hozircha sertifikat yo'q. Tadbirda koordinator QR-kodingizni skaner qilsa, ertasi kuni keladi.",
+        "ru": "Сертификатов пока нет. Координатор отсканирует ваш QR-код на мероприятии, и на следующий день придёт сертификат.",
+        "en": "No certificates yet. Once a coordinator scans your QR code at an event, the certificate comes the next day.",
+    },
     "cert_past": {"uz": "🎓 <b>Yangilik!</b> Endi sertifikatlaringiz doim qo'lingizda. O'tgan tadbirlar uchun sertifikatlaringiz tayyor: <b>{n} ta</b>.\n\n📥 Olish: /sertifikat yoki ilovada Profil → «Sertifikatlarim».",
                   "ru": "🎓 <b>Новое!</b> Теперь ваши сертификаты всегда под рукой. Сертификаты за прошлые мероприятия готовы: <b>{n}</b>.\n\n📥 Получить: /sertifikat или в приложении Профиль → «Мои сертификаты».",
                   "en": "🎓 <b>New!</b> Your certificates are now always at hand. Certificates for past events are ready: <b>{n}</b>.\n\n📥 Get them: /sertifikat or in the app Profile → «My certificates»."},
@@ -1087,9 +970,11 @@ TEXTS = {
     "faqbtn_password": {"uz": "🔑 Parol / sayt", "ru": "🔑 Пароль / сайт", "en": "🔑 Password / site"},
     "faqbtn_app": {"uz": "📱 Ilova", "ru": "📱 Приложение", "en": "📱 App"},
     "faqbtn_contact": {"uz": "👥 Kimga yozish", "ru": "👥 Кому написать", "en": "👥 Who to contact"},
-    "small_talk": {"uz": "👋 Salom! Men Yashil Qo'llar yordamchisiman. Savolingizni yozing yoki ovozli xabar yuboring 🎤 — masalan: «tadbirga qanday yozilaman?», «sertifikatim qayerda?»",
-                   "ru": "👋 Привет! Я помощник Yashil Qo'llar. Напишите вопрос или отправьте голосовое 🎤 — например: «как записаться на мероприятие?», «где мой сертификат?»",
-                   "en": "👋 Hi! I'm the Yashil Qo'llar assistant. Type a question or send a voice message 🎤 — e.g. «how do I join an event?», «where is my certificate?»"},
+    "small_talk": {
+        "uz": "Salom! Men Yashil Qo'llar yordamchisiman. Savolingizni yozing yoki ovozli xabar yuboring. Masalan: «tadbirga qanday yozilaman?»",
+        "ru": "Привет! Я помощник Yashil Qo'llar. Напишите вопрос или отправьте голосовое. Например: «как записаться на мероприятие?»",
+        "en": "Hi! I'm the Yashil Qo'llar assistant. Type your question or send a voice message. For example: «how do I join an event?»",
+    },
     "ai_busy_day": {"uz": "⏳ Bugungi bepul AI limiti tugadi — taxminan soat {time} da tiklanadi. Hozircha savolni matn bilan yozing: tayyor javoblardan topishga harakat qilaman.",
                     "ru": "⏳ Бесплатный лимит ИИ на сегодня закончился — восстановится примерно в {time}. Пока напишите вопрос текстом: постараюсь найти готовый ответ.",
                     "en": "⏳ Today's free AI limit is used up — it resets around {time}. For now, type your question: I'll try the ready answers."},
@@ -1105,9 +990,11 @@ TEXTS = {
                     "ru": "✅ Вы в очереди: <b>№{pos}</b>. Как только освободится место — запишем автоматически и сообщим.",
                     "en": "✅ You're on the waitlist: <b>#{pos}</b>. As soon as a spot frees up we'll sign you up and let you know."},
     "wait_left": {"uz": "👌 Navbatdan chiqdingiz.", "ru": "👌 Вы вышли из очереди.", "en": "👌 You left the waitlist."},
-    "wait_promoted": {"uz": "🎉 <b>Joy bo'shadi!</b> Siz <b>«{title}»</b> tadbiriga yozildingiz ({when}).\n📌 Tadbir kuni <b>🌿 Mening QR-kodim</b> ni koordinatorga ko'rsating.",
-                      "ru": "🎉 <b>Освободилось место!</b> Вы записаны на <b>«{title}»</b> ({when}).\n📌 В день мероприятия покажите координатору <b>🌿 Мой QR-код</b>.",
-                      "en": "🎉 <b>A spot opened up!</b> You're signed up for <b>«{title}»</b> ({when}).\n📌 On the day, show <b>🌿 My QR code</b> to the coordinator."},
+    "wait_promoted": {
+        "uz": "<b>Joy bo'shadi, siz ro'yxatdasiz!</b>\n«{title}», {when}\n\nTadbirda <b>🌿 Mening QR-kodim</b> ni koordinatorga ko'rsating.",
+        "ru": "<b>Место освободилось, вы записаны!</b>\n«{title}», {when}\n\nНа месте покажите координатору <b>🌿 Мой QR-код</b>.",
+        "en": "<b>A spot opened up and it's yours!</b>\n«{title}», {when}\n\nAt the event show <b>🌿 My QR code</b> to the coordinator.",
+    },
     "adm_btn_events": {"uz": "📅 Tadbirlar", "ru": "📅 Мероприятия", "en": "📅 Events"},
     "adm_btn_find": {"uz": "🔎 Qidirish", "ru": "🔎 Поиск", "en": "🔎 Search"},
     "adm_btn_users_xlsx": {"uz": "📥 Excel (hamma)", "ru": "📥 Excel (все)", "en": "📥 Excel (all users)"},
@@ -1572,17 +1459,28 @@ TEXTS = {
     "team_brand_face": {'uz': 'Brand Face', 'ru': 'Brand Face', 'en': 'Brand Face'},
     "team_coordinator": {'uz': 'Koordinatorlar', 'ru': 'Координаторы', 'en': 'Coordinators'},
     "team_mobilograph": {'uz': 'Mobilograflar', 'ru': 'Мобилографы', 'en': 'Mobilographers'},
-    "team_mixed_btn": {"uz": "🔀 Aralash: har kimni alohida belgilayman", "ru": "🔀 Смешанная: укажу каждому отдельно", "en": "🔀 Mixed: I'll set each person"},
-    "team_mixed": {"uz": "🔀 Aralash guruhlar", "ru": "🔀 Смешанные группы", "en": "🔀 Mixed groups"},
-    "team_roles_intro": {"uz": "🔀 Aralash guruhdagi {n} kishiga bo'lim tanlang. Belgilanmaguncha ular saytda ko'rinmaydi. 💡 — taxmin.",
-                         "ru": "🔀 Укажите раздел для {n} человек из смешанной группы. Пока раздел не выбран, на сайте их нет. 💡 — подсказка.",
-                         "en": "🔀 Pick a section for {n} people from the mixed group. They stay off the site until you do. 💡 — a guess."},
-    "team_roles_btn": {"uz": "🔀 Bo'lim tanlash ({n})", "ru": "🔀 Указать разделы ({n})", "en": "🔀 Set sections ({n})"},
-    "team_roles_none": {"uz": "✅ Aralash guruhlarda hammaga bo'lim tanlangan.", "ru": "✅ В смешанных группах разделы указаны у всех.", "en": "✅ Everyone in mixed groups has a section."},
-    "team_role_set": {"uz": "Saytda: {section}", "ru": "На сайте: {section}", "en": "On the site: {section}"},
+    "team_mixed_btn": {"uz": "Turli odamlar, birma-bir tanlayman", "ru": "Разные люди, выберу по одному", "en": "Different people, I'll pick one by one"},
+    "team_mixed": {"uz": "Turli odamlar", "ru": "Разные люди", "en": "Different people"},
+    "team_roles_intro": {
+        "uz": "{n} kishining vazifasi noma'lum, shuning uchun ular saytda yo'q. Har biriga bitta tugmani bosing. Xato bossangiz, boshqasini bosing.",
+        "ru": "У {n} человек не указано, чем они занимаются, поэтому на сайте их нет. Нажмите по одной кнопке на каждого. Ошиблись, просто нажмите другую.",
+        "en": "{n} people have no role yet, so they aren't on the website. Tap one button for each. If you make a mistake, just tap another.",
+    },
+    "team_roles_btn": {"uz": "Kim nima qiladi ({n})", "ru": "Кто чем занимается ({n})", "en": "Who does what ({n})"},
+    "team_roles_none": {"uz": "✅ Hammaga vazifa belgilangan.", "ru": "✅ У всех указано, чем они занимаются.", "en": "✅ Everyone has a role."},
+    "team_role_set": {"uz": "Saytda ko'rinadi: {section}", "ru": "Будет на сайте: {section}", "en": "Will be on the website: {section}"},
+    "team_one_brand_face": {"uz": "Brand Face", "ru": "Brand Face", "en": "Brand Face"},
+    "team_one_coordinator": {"uz": "Koordinator", "ru": "Координатор", "en": "Coordinator"},
+    "team_one_mobilograph": {"uz": "Mobilograf", "ru": "Мобилограф", "en": "Mobilographer"},
+    "team_role_q": {"uz": "Jamoada nima qiladi?", "ru": "Чем занимается в команде?", "en": "What do they do on the team?"},
+    "team_role_hint": {"uz": "Ehtimol: {role}", "ru": "Скорее всего: {role}", "en": "Most likely: {role}"},
     "team_role_title": {"uz": "Guruhdagi unvoni: {title}", "ru": "Подпись в группе: {title}", "en": "Title in the group: {title}"},
-    "team_none": {'uz': 'Bu jamoa guruhi emas', 'ru': 'Это не группа команды', 'en': 'Not a team group'},
-    "team_ask": {'uz': "👥 Meni «{title}» guruhiga qo'shdingiz. Bu qaysi jamoa? A'zolari saytdagi «Jamoa» bo'limida chiqadi.", 'ru': '👥 Вы добавили меня в группу «{title}». Какая это команда? Её участники появятся на сайте в разделе «Команда».', 'en': '👥 You added me to “{title}”. Which team is it? Its members will appear in the Team section of the website.'},
+    "team_none": {"uz": "Bu guruh saytga kerak emas", "ru": "Эта группа для сайта не нужна", "en": "This group isn't for the website"},
+    "team_ask": {
+        "uz": "Meni «{title}» guruhiga qo'shishdi. U yerda kimlar bor?\n\nTanlagan bo'limingizda ular saytda ko'rinadi.",
+        "ru": "Меня добавили в группу «{title}». Кто в ней?\n\nЭти люди появятся на сайте в выбранном разделе.",
+        "en": "I was added to “{title}”. Who is in it?\n\nThey will appear on the website in the section you pick.",
+    },
     "team_need_admin": {'uz': "Meni guruhda <b>admin</b> qiling, aks holda kim kirib-chiqqanini ko'rmayman.", 'ru': 'Сделайте меня <b>админом</b> группы, иначе я не увижу, кто вступил и кто вышел.', 'en': "Please make me an <b>admin</b> of the group, otherwise I can't see who joins and leaves."},
     "team_start": {'uz': "⏳ «{title}» → {section}. A'zolarni tekshiryapman, bu bir necha daqiqa oladi. Tugagach yozaman.", 'ru': '⏳ «{title}» → {section}. Сверяю участников, это займёт несколько минут. Напишу, когда закончу.', 'en': "⏳ “{title}” → {section}. Checking the members, this takes a few minutes. I'll message you when it's done."},
     "team_started": {'uz': 'Yangilash boshlandi. Tugagach yozaman.', 'ru': 'Обновление началось. Напишу, когда закончу.', 'en': "Refresh started. I'll message you when it's done."},
@@ -1593,7 +1491,11 @@ TEXTS = {
     "team_gone": {'uz': 'Men bu guruhda emasman.', 'ru': 'Меня уже нет в этой группе.', 'en': "I'm no longer in this group."},
     "team_off": {'uz': "«{title}» guruhidan chiqarildim. Uning a'zolari saytdan olindi.", 'ru': 'Меня убрали из группы «{title}». Её участники больше не показываются на сайте.', 'en': 'I was removed from “{title}”. Its members are no longer shown on the website.'},
     "team_howto": {'uz': "👥 Hali birorta jamoa guruhi ulanmagan.\n\nMeni guruhga qo'shing va admin qiling, keyin qaysi jamoa ekanini so'rayman: Brand Face, koordinatorlar yoki mobilograflar.", 'ru': '👥 Пока не подключена ни одна группа команды.\n\nДобавьте меня в группу и сделайте админом. Я спрошу, какая это команда: Brand Face, координаторы или мобилографы.', 'en': "👥 No team groups are connected yet.\n\nAdd me to a group and make me an admin. I'll ask which team it is: Brand Face, coordinators or mobilographers."},
-    "team_status": {'uz': '👥 <b>Saytdagi jamoa</b>', 'ru': '👥 <b>Команда на сайте</b>', 'en': '👥 <b>Team on the website</b>'},
+    "team_status": {
+        "uz": "<b>Saytdagi jamoa</b>\nBo'limlar va ularga ulangan guruhlar:",
+        "ru": "<b>Команда на сайте</b>\nРазделы и группы, из которых берём людей:",
+        "en": "<b>Team on the website</b>\nSections and the groups people come from:",
+    },
     "team_tip": {'uz': "Odamni ko'rsatish yoki yashirish: /jamoa @username", 'ru': 'Показать или скрыть человека: /jamoa @username', 'en': 'Show or hide a person: /jamoa @username'},
     "team_refresh": {'uz': '🔄 Hozir yangilash', 'ru': '🔄 Обновить сейчас', 'en': '🔄 Refresh now'},
     "team_review": {'uz': "🖼 Rasmlarni ko'rib chiqish ({n})", 'ru': '🖼 Проверить фото ({n})', 'en': '🖼 Review photos ({n})'},
@@ -1612,8 +1514,16 @@ TEXTS = {
     "team_why_broken": {'uz': 'Rasm ochilmadi', 'ru': 'Фото не открывается', 'en': "The photo can't be opened"},
     "team_why_no_cv": {'uz': 'Rasm hali tekshirilmagan', 'ru': 'Фото ещё не проверено', 'en': "The photo hasn't been checked yet"},
     # ── 📸 Skrinshot → ball (tgbot/handlers/proofs.py, app_telegram/proofs.py) ──
-    "proof_intro": {'uz': "📸 <b>Skrinshot yuboring — ball oling!</b>\nYashil Qo'llar haqida ijtimoiy tarmoqda ulashing va skrinshotini shu yerga yuboring. Asoschi tasdiqlasa — <b>+{pts} ball</b>. Kuniga {n} tagacha.", 'ru': "📸 <b>Пришлите скриншот — получите баллы!</b>\nРасскажите о Yashil Qo'llar в соцсетях и пришлите скриншот прямо сюда. Основатель одобрит — <b>+{pts} баллов</b>. До {n} в день.", 'en': "📸 <b>Send a screenshot — get points!</b>\nShare Yashil Qo'llar on social media and send the screenshot right here. Once the founder approves it — <b>+{pts} points</b>. Up to {n} a day."},
-    "proof_sent": {'uz': '✅ Skrinshot <b>#{id}</b> qabul qilindi, tekshiramiz. Tasdiqlansa — <b>+{pts} ball</b>.', 'ru': '✅ Скриншот <b>#{id}</b> получен, мы проверим. Одобрим — <b>+{pts} баллов</b>.', 'en': '✅ Screenshot <b>#{id}</b> received, we will check it. If approved — <b>+{pts} points</b>.'},
+    "proof_intro": {
+        "uz": "Yashil Qo'llar haqida storis joylang va skrinshotini shu chatga yuboring. Tekshirgach, <b>+{pts} ball</b> olasiz.\n\nKuniga {n} tagacha skrinshot mumkin.",
+        "ru": "Выложите сторис о Yashil Qo'llar и пришлите скриншот в этот чат. После проверки получите <b>+{pts} баллов</b>.\n\nВ день можно до {n} скриншотов.",
+        "en": "Post a story about Yashil Qo'llar and send the screenshot to this chat. Once we check it, you get <b>+{pts} points</b>.\n\nUp to {n} screenshots a day.",
+    },
+    "proof_sent": {
+        "uz": "✅ Skrinshotingizni oldik (#{id}). Tekshirgach, shu yerga yozamiz: <b>+{pts} ball</b>.",
+        "ru": "✅ Получили ваш скриншот (#{id}). Проверим и напишем сюда: <b>+{pts} баллов</b>.",
+        "en": "✅ We've got your screenshot (#{id}). We'll check it and write here: <b>+{pts} points</b>.",
+    },
     "proof_limit": {'uz': '📸 Bugun {n} ta skrinshot yubordingiz. Ertaga yana yuborishingiz mumkin.', 'ru': '📸 Сегодня вы уже прислали {n} скриншота. Завтра можно снова.', 'en': "📸 You've already sent {n} screenshots today. You can send more tomorrow."},
     "proof_dup": {'uz': 'Bu skrinshot allaqachon yuborilgan. Boshqasini yuboring.', 'ru': 'Этот скриншот уже присылали. Пришлите другой.', 'en': 'This screenshot was already sent. Please send a different one.'},
     "proof_bad": {'uz': "Rasmni ochib bo'lmadi. Skrinshotni qaytadan yuboring.", 'ru': 'Не получилось открыть картинку. Пришлите скриншот ещё раз.', 'en': "We couldn't open the image. Please send the screenshot again."},
@@ -1655,6 +1565,14 @@ TEXTS = {
     "proof_st_new": {'uz': '⏳ Tekshirilmoqda', 'ru': '⏳ На проверке', 'en': '⏳ In review'},
     "proof_st_approved": {'uz': '✅ Tasdiqlandi', 'ru': '✅ Одобрено', 'en': '✅ Approved'},
     "proof_st_rejected": {'uz': '❌ Rad etildi', 'ru': '❌ Отклонено', 'en': '❌ Rejected'},
-    "proof_n_approved": {'uz': '🎉 Skrinshot <b>#{id}</b> tasdiqlandi: <b>+{pts} ball</b>! Balansingiz: <b>{balance}</b> 💚', 'ru': '🎉 Скриншот <b>#{id}</b> одобрен: <b>+{pts} баллов</b>! Ваш баланс: <b>{balance}</b> 💚', 'en': '🎉 Screenshot <b>#{id}</b> approved: <b>+{pts} points</b>! Your balance: <b>{balance}</b> 💚'},
-    "proof_n_rejected": {'uz': "Skrinshot <b>#{id}</b> tasdiqlanmadi. Yashil Qo'llar haqidagi boshqa skrinshotni yuborishingiz mumkin.", 'ru': "Скриншот <b>#{id}</b> не одобрен. Можно прислать другой, где видно Yashil Qo'llar.", 'en': "Screenshot <b>#{id}</b> wasn't approved. You can send another one that shows Yashil Qo'llar."},
+    "proof_n_approved": {
+        "uz": "<b>+{pts} ball!</b> Skrinshotingiz (#{id}) tasdiqlandi. Balansingiz: <b>{balance}</b>.",
+        "ru": "<b>+{pts} баллов!</b> Ваш скриншот (#{id}) одобрен. Баланс: <b>{balance}</b>.",
+        "en": "<b>+{pts} points!</b> Your screenshot (#{id}) is approved. Balance: <b>{balance}</b>.",
+    },
+    "proof_n_rejected": {
+        "uz": "Skrinshotingiz (#{id}) mos kelmadi. Yashil Qo'llar haqidagi storis ko'rinib turgan boshqasini yuboring.",
+        "ru": "Ваш скриншот (#{id}) не подошёл. Пришлите другой, где видна сторис о Yashil Qo'llar.",
+        "en": "Your screenshot (#{id}) didn't work. Send another one where the story about Yashil Qo'llar is visible.",
+    },
 }

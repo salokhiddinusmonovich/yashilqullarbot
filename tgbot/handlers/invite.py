@@ -5,7 +5,8 @@ from aiogram import types, Dispatcher
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from asgiref.sync import sync_to_async
 
-from tgbot.i18n import t, variants
+from tgbot.i18n import current_lang, t, variants
+from tgbot.services import cards
 
 
 async def invite_handler(message: types.Message):
@@ -15,9 +16,9 @@ async def invite_handler(message: types.Message):
     st = await sync_to_async(referrals.stats)(message.from_user.id)
     share = f"https://t.me/share/url?url={quote(link)}&text={quote(t('invite_share_text'))}"
     kb = InlineKeyboardMarkup().add(InlineKeyboardButton(t("invite_btn_share"), url=share))
-    await message.answer(
-        t("invite_text", link=link, bonus=st["bonus"], invited=st["invited"], joined=st["joined"], earned=st["joined"] * st["bonus"]),
-        reply_markup=kb, disable_web_page_preview=True,
+    await cards.send(
+        message, "invite", t("invite_text", link=link, bonus=st["bonus"], invited=st["invited"], joined=st["joined"], earned=st["joined"] * st["bonus"]),
+        kb, lang=current_lang.get(), bonus=st["bonus"],
     )
 
 

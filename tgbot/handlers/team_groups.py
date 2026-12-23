@@ -47,13 +47,12 @@ def _section_kb(chat_id: int, lang: str) -> InlineKeyboardMarkup:
 ROLE_BATCH = 10     # карточек «кто это?» за один раз
 
 
-def _role_kb(tg_id: int, lang: str, chosen: str | None = None, hint: str | None = None) -> InlineKeyboardMarkup:
+def _role_kb(tg_id: int, lang: str, chosen: str | None = None) -> InlineKeyboardMarkup:
     from app_telegram.team_groups import SECTIONS
     kb = InlineKeyboardMarkup(row_width=2)
     for s in SECTIONS + ("hide",):
-        label = t("team_hide", lang) if s == "hide" else t(f"team_{s}", lang)
-        mark = "✅ " if s == chosen else ("💡 " if s == hint and not chosen else "")
-        kb.insert(Btn(mark + label, callback_data=f"tgp:{s}:{tg_id}"))
+        label = t("team_hide", lang) if s == "hide" else t(f"team_one_{s}", lang)
+        kb.insert(Btn(("✅ " if s == chosen else "") + label, callback_data=f"tgp:{s}:{tg_id}"))
     return kb
 
 
@@ -85,7 +84,9 @@ async def send_role_cards(bot, tg: int, lang: str, chat_id: int | None = None):
         text = f"<b>{escape(user.fullname or '—')}</b>" + (f" @{escape(user.username)}" if user.username else "")
         if title:
             text += "\n" + t("team_role_title", lang, title=escape(title))
-        await _say(bot, tg, text, _role_kb(user.tg_id, lang, hint=hint))
+        elif hint:
+            text += "\n" + t("team_role_hint", lang, role=t(f"team_one_{hint}", lang))
+        await _say(bot, tg, text + "\n" + t("team_role_q", lang), _role_kb(user.tg_id, lang))
         await asyncio.sleep(0.05)
     if len(todo) > ROLE_BATCH:
         await _say(bot, tg, t("team_more", lang, n=len(todo) - ROLE_BATCH),
