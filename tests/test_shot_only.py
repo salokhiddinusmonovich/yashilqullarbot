@@ -17,9 +17,11 @@ from app_telegram.models import TGUser
 from app_telegram import proofs as PF, referrals
 from tgbot.i18n import t as PF_t
 import bot as B
-OUT, PHOTOS, COPIES = [], [], []
+OUT, PHOTOS, COPIES, CARDS = [], [], [], []
 async def fake_send(self, chat_id, text, *a, **k): OUT.append((chat_id, text)); return None
-async def fake_photo(self, chat_id, photo, *a, **k): PHOTOS.append(chat_id); return None
+async def fake_photo(self, chat_id, photo, *a, caption=None, reply_markup=None, **k):
+    if hasattr(reply_markup, "inline_keyboard"): PHOTOS.append(chat_id)      # карточка модератору
+    else: OUT.append((chat_id, caption)); CARDS.append(chat_id)              # картинка с текстом для человека
 async def fake_copy(self, chat_id, from_chat, mid, *a, **k): COPIES.append(chat_id); return None
 async def fake_dl(self, fid, destination=None, **k):
     b = BytesIO(); Image.new("RGB", (300, 500), (int(fid[-2:]) * 3 % 255, 90, 30)).save(b, "PNG"); destination.write(b.getvalue()); return destination
@@ -52,7 +54,8 @@ TGUser.objects.create(tg_id=3, fullname="Boshqa asoschi", role="Founder", userna
 vol = TGUser.objects.create(tg_id=700, fullname="Aziza", region="jizzakh")
 
 feed(700, "/start"); check(len(OUT) == 1 and "скриншот" in OUT[0][1] and "+30" in OUT[0][1], "/start → только просьба прислать скриншот, +30")
-feed(700, "Salom"); check("скриншот" in OUT[0][1], "любой текст → та же просьба")
+check(CARDS == [700], "/start → просьба с картинкой")
+feed(700, "Salom"); check("скриншот" in OUT[0][1] and CARDS == [700], "любой текст → та же просьба, картинку не повторяем")
 feed(700, "/profile"); check("скриншот" in OUT[0][1], "старые команды выключены")
 feed(700, photo="f11"); check(sorted(PHOTOS) == [1, 2] and len(PF.all_proofs("new")) == 1, "картинка → карточка только Салоху и Шахло, другому основателю — нет")
 sid = PF.all_proofs()[0]["id"]
@@ -108,4 +111,23 @@ pz = PF.create(zb, __import__("io").BytesIO(b"").getvalue() or open(__file__, "r
 PF._r().hset(f"proof:{pz['id']}", mapping={"status": "approved", "points": 5}); TGUser.objects.filter(id=zb.id).update(balance=5)
 PF.topup_once_20261223(); PF.topup_once_20261223(); zb.refresh_from_db()
 check(zb.balance == 30 and PF.get(pz["id"])["points"] == 30 and vol.balance == 30, "@zenbaxa доплачено 25 ровно один раз, другим — нет")
+# ── координаторы отмечают пришедших и в этом режиме ──
+from django.utils import timezone
+from app_telegram.models import EcoProject, ProjectParticipation
+ev = EcoProject.objects.create(title="Plogging", region="jizzakh", date=timezone.now(), is_active=True, max_participants=50)
+TGUser.objects.create(tg_id=800, fullname="Koord", role="coordinator", region="jizzakh")
+came = lambda: ProjectParticipation.objects.filter(user=vol, project=ev, status="attended").count()
+feed(701, "/start qr_700"); check(came() == 0 and "скриншот" in OUT[0][1], "волонтёр чужой QR не отметит, видит просьбу о скриншоте")
+before = TGUser.objects.get(id=vol.id).balance
+feed(800, "/start qr_700"); check(came() == 1 and TGUser.objects.get(id=vol.id).balance == before + 10, "координатор отсканировал QR → пришёл, +10")
+feed(800, "/start qr_700"); check(TGUser.objects.get(id=vol.id).balance == before + 10, "второй скан баллы не повторяет")
+feed(800, "/start"); check("скриншот" in OUT[0][1], "остальное у координатора как было")
+def tap(uid, data):
+    OUT.clear(); Dispatcher.set_current(dp); Bot.set_current(bot)
+    asyncio.run(dp.process_update(types.Update(**{"update_id": 5, "callback_query": {"id": "5", "chat_instance": "1", "data": data,
+        "from": {"id": uid, "is_bot": False, "first_name": "A"}, "message": {"message_id": 6, "date": 0, "chat": {"id": uid, "type": "private"}}}})))
+TGUser.objects.create(tg_id=801, fullname="Admin", is_admin=True); TGUser.objects.create(tg_id=802, fullname="V2", region="jizzakh")
+came2 = lambda: ProjectParticipation.objects.filter(user__tg_id=802, status="attended").count()
+tap(701, f"qa:802:{ev.id}"); check(came2() == 0, "кнопка выбора мероприятия волонтёру прав не даёт")
+feed(801, "/start qr_802"); tap(801, f"qa:802:{ev.id}"); check(came2() == 1, "админ: скан → выбрал мероприятие → отмечен")
 print(f"OK: {ok} проверок")

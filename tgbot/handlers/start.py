@@ -5,13 +5,14 @@ from aiogram.dispatcher import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from asgiref.sync import sync_to_async
 
-from tgbot.i18n import t
+from tgbot.i18n import current_lang, t
 from tgbot.services.lang import lang_of
 from ..keyboards import reply
 from .qr_handler import process_qr_logic
 from .feedback import ask_feedback
 from .link_account import ask_if_registered, ask_site_link
 from .language import ask_language
+from ..services import cards
 from .register import offer
 
 
@@ -213,7 +214,9 @@ async def user_start(
 
     if user:
 
-        await message.answer(
+        await cards.send(
+            message,
+            "hello",
             t(
                 "welcome_back",
                 name=escape(
@@ -224,6 +227,7 @@ async def user_start(
             reply_markup=reply.hi_there(
                 user.is_admin
             ),
+            lang=current_lang.get(),
         )
         await offer(message, user)
 

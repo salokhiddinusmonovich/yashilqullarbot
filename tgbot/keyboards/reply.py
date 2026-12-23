@@ -4,12 +4,13 @@ from tgbot.i18n import t, LANG_BUTTON, LANG_NAMES, REGIONS, LANGS, current_lang
 
 
 def hi_there(is_admin: bool = False, lang: str = None):
-    # Самое нужное — сверху: мероприятия и QR.
+    # Сверху вниз по важности: куда прийти, что показать на месте, как получить баллы, справка.
+    # «Написать нам» и партнёры живут внутри «О нас».
     keyboard = [
-        [KeyboardButton(text=t("btn_events", lang)), KeyboardButton(text=t("btn_qr", lang))],
-        [KeyboardButton(text=t("btn_profile", lang)), KeyboardButton(text=t("btn_guide", lang))],
-        [KeyboardButton(text=t("btn_about", lang)), KeyboardButton(text=t("btn_join", lang))],
-        [KeyboardButton(text=t("btn_invite", lang))],
+        [KeyboardButton(text=t("btn_events", lang))],
+        [KeyboardButton(text=t("btn_qr", lang)), KeyboardButton(text=t("btn_profile", lang))],
+        [KeyboardButton(text=t("btn_shot", lang)), KeyboardButton(text=t("btn_invite", lang))],
+        [KeyboardButton(text=t("btn_about", lang)), KeyboardButton(text=t("btn_guide", lang))],
         [KeyboardButton(text=LANG_BUTTON)],
     ]
     if is_admin:

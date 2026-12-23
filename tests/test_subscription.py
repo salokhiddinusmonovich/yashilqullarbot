@@ -67,7 +67,7 @@ async def main():
     # язык экрана — русский
     current_lang.set("ru"); SENT.clear()
     await passes(mw.on_pre_process_message(msg(11, "/start"), {}))
-    check("Добро пожаловать" in SENT[-1][1] and SENT[-1][2].inline_keyboard[1][0].text == "✅ Я подписался", "экран на языке человека (ru)")
+    check("подпишитесь" in SENT[-1][1] and SENT[-1][2].inline_keyboard[1][0].text == "✅ Я подписался", "экран на языке человека (ru)")
     current_lang.set("uz")
 
     # «Obuna bo'ldim», но всё ещё не подписан

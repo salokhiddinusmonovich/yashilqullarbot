@@ -58,6 +58,7 @@ from tgbot.services.digest import digest_loop
 from tgbot.services.team_sync import team_loop
 from tgbot.handlers.language import register_language
 from tgbot.handlers.miniapp import register_miniapp, setup_menu_button
+from tgbot.services.about_bot import setup_descriptions
 from tgbot.middlewares.environment import EnvironmentMiddleware
 from tgbot.middlewares.i18n import I18nMiddleware
 from tgbot.middlewares.subscription import SubscriptionMiddleware
@@ -207,6 +208,8 @@ async def main():
 
     # Кнопка Mini App рядом с полем ввода (если задан MINIAPP_URL)
     await setup_menu_button(bot)
+    # Текст на пустом экране до «Старт» и в профиле бота
+    asyncio.create_task(setup_descriptions(bot))
 
     # Напоминания о мероприятиях: накануне в 19:00 и за 2 часа (tgbot/services/reminders.py)
     asyncio.create_task(reminders_loop(bot))
@@ -231,6 +234,13 @@ async def main():
                 await bot.send_message(tg, text)
     except Exception:
         logging.getLogger(__name__).exception("proof topup")
+
+    try:                                  # разово: кто уже на сайте — одобрен; новые фото дальше только через основателя
+        from app_telegram import team_groups as _TG
+        from asgiref.sync import sync_to_async as _s2a_tg
+        await _s2a_tg(_TG.approve_current_once)()
+    except Exception:
+        logging.getLogger(__name__).exception("team approve once")
 
     try:                                  # разово: заново спросить про Media Team с кнопкой «Смешанная»
         from tgbot.handlers.team_groups import reask_media_once

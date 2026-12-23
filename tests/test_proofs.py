@@ -40,7 +40,9 @@ FILES = {}
 def ph(fid): return types.PhotoSize(file_id=fid, file_unique_id=fid, width=1, height=1)
 async def send_message(self, chat_id, text, *a, reply_markup=None, **k): OUT.append((chat_id, text, reply_markup))
 async def send_photo(self, chat_id, photo, caption=None, reply_markup=None, **k):
-    PHOTOS.append((chat_id, photo, caption, reply_markup)); return types.Message(message_id=5, photo=[ph("SENT")])
+    if not (reply_markup and any(b.callback_data.startswith("pfm:") for r in reply_markup.inline_keyboard for b in r)): OUT.append((chat_id, caption, reply_markup))     # картинка с текстом для волонтёра
+    else: PHOTOS.append((chat_id, photo, caption, reply_markup))
+    return types.Message(message_id=5, photo=[ph("SENT")])
 async def download(self, fid, destination=None, **k): destination.write(FILES[fid])
 EDITS, ALERTS = [], []
 async def edit_caption(self, *a, caption=None, reply_markup=None, **k): EDITS.append((caption or (a[3] if len(a) > 3 else None), reply_markup))
@@ -135,7 +137,7 @@ check(OUT and "+5" in OUT[0][1], "админ прислал картинку, ч
 photo(700, "b", shot(1)); check("allaqachon" in OUT[0][1] and PF.left_today(vol.id) == 2, "тот же файл — не принимаем, лимит не тратится")
 photo(700, "c", shot(1, 60)); check("⚠️" in PHOTOS[0][2] and "#1" in PHOTOS[0][2], "пережатая копия — основателю «похож на #1»")
 pid = PF.all_proofs()[0]["id"]
-feed(701, data=f"pfm:r:{pid}"); check(PF.get(pid)["status"] == "rejected" and bal() == 5 and any(x[0] == 700 and "tasdiqlanmadi" in x[1] for x in OUT), "❌ → отклонён сразу, баллов нет, автору сообщение")
+feed(701, data=f"pfm:r:{pid}"); check(PF.get(pid)["status"] == "rejected" and bal() == 5 and any(x[0] == 700 and "mos kelmadi" in x[1] for x in OUT), "❌ → отклонён сразу, баллов нет, автору сообщение")
 photo(700, "d", shot(5)); check("⚠️" not in PHOTOS[0][2], "другой скриншот — без предупреждения")
 photo(700, "e", shot(6)); check("Bugun 3" in OUT[0][1] and not PHOTOS, "больше 3 в день — «завтра»")
 
