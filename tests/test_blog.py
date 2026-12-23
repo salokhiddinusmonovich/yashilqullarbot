@@ -32,6 +32,13 @@ check(a.title_uz and a.title_ru and a.title_en and a.content_ru, "тексты �
 check(Path(a.cover_image.path).exists() and all(Path(g.image.path).exists() for g in a.gallery_images.all()), "файлы фото на месте")
 Article.objects.filter(pk=a.pk).update(title_ru="Моя правка"); run()
 check(Article.objects.count() == n + 1 and Article.objects.get(pk=a.pk).title_ru == "Моя правка", "повторный запуск: без дублей, правки целы")
+# ── --pending при деплое: дописывает новые фото и видео один раз, ничего из админки не трогает ──
+b = Article.objects.get(slug="plogging-2026-03-15"); b.gallery_images.filter(image__contains="-tg").delete(); b.video.delete(save=True)
+mine_img = ArticleImage.objects.create(article=b, order=500, image="blog/gallery/admin-added.webp")
+before = b.gallery_images.count(); out = run("--pending"); b.refresh_from_db()
+want = len([x for x in next(p for p in seed if p["slug"] == b.slug)["photos"] if "-tg" in x])
+check(b.gallery_images.count() == before + want and b.video and ArticleImage.objects.filter(pk=mine_img.pk).exists(), f"--pending: +{want} фото и видео, фото из админки на месте")
+run("--pending"); check(b.gallery_images.count() == before + want, "второй --pending ничего не повторяет")
 
 c = Client(HTTP_ACCEPT_LANGUAGE="ru")
 rows = c.get("/blog/").json(); row = next(r for r in rows if r["slug"] == a.slug)
