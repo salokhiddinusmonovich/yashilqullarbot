@@ -5,6 +5,7 @@ from django.shortcuts import render
 from django.urls import path, include, re_path
 from django.utils import translation
 from django.views.static import serve
+from dj_ac.media import serve_media
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 HOME_TEXTS = {
@@ -92,6 +93,6 @@ urlpatterns = [
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
 ]
 urlpatterns += [
-    re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+    re_path(r'^media/(?P<path>.*)$', serve_media, {'document_root': settings.MEDIA_ROOT}),
     re_path(r'^static/(?P<path>.*)$', serve, {'document_root': settings.STATIC_ROOT}),
 ]
