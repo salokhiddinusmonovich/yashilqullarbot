@@ -40,7 +40,83 @@ def _section_kb(chat_id: int, lang: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardMarkup(row_width=1)
     for s in SECTIONS:
         kb.add(Btn(t(f"team_{s}", lang), callback_data=f"tgl:{s}:{chat_id}"))
+    kb.add(Btn(t("team_mixed_btn", lang), callback_data=f"tgl:mixed:{chat_id}"))
     return kb.add(Btn(t("team_none", lang), callback_data=f"tgl:none:{chat_id}"))
+
+
+ROLE_BATCH = 10     # карточек «кто это?» за один раз
+
+
+def _role_kb(tg_id: int, lang: str, chosen: str | None = None, hint: str | None = None) -> InlineKeyboardMarkup:
+    from app_telegram.team_groups import SECTIONS
+    kb = InlineKeyboardMarkup(row_width=2)
+    for s in SECTIONS + ("hide",):
+        label = t("team_hide", lang) if s == "hide" else t(f"team_{s}", lang)
+        mark = "✅ " if s == chosen else ("💡 " if s == hint and not chosen else "")
+        kb.insert(Btn(mark + label, callback_data=f"tgp:{s}:{tg_id}"))
+    return kb
+
+
+async def _title_in(bot, tg_id: int) -> str:
+    """Подпись человека в смешанных группах (custom title админа), если есть: хорошая подсказка роли."""
+    from app_telegram import team_groups as TG
+    for c, g in (await sync_to_async(TG.groups)()).items():
+        if g["section"] != TG.MIXED or tg_id not in await sync_to_async(TG.members)(c):
+            continue
+        try:
+            m = await bot.get_chat_member(c, tg_id)
+            if getattr(m, "custom_title", None):
+                return m.custom_title
+        except exceptions.TelegramAPIError:
+            pass
+    return ""
+
+
+async def send_role_cards(bot, tg: int, lang: str, chat_id: int | None = None):
+    """Основателю — по карточке на каждого из смешанной группы без роли: кнопки разделов и «не показывать»."""
+    from app_telegram import team_groups as TG
+    todo = await sync_to_async(TG.needs_role)(chat_id)
+    if not todo:
+        await _say(bot, tg, t("team_roles_none", lang))
+        return
+    await _say(bot, tg, t("team_roles_intro", lang, n=len(todo)))
+    for user, hint in todo[:ROLE_BATCH]:
+        title = await _title_in(bot, user.tg_id)
+        text = f"<b>{escape(user.fullname or '—')}</b>" + (f" @{escape(user.username)}" if user.username else "")
+        if title:
+            text += "\n" + t("team_role_title", lang, title=escape(title))
+        await _say(bot, tg, text, _role_kb(user.tg_id, lang, hint=hint))
+        await asyncio.sleep(0.05)
+    if len(todo) > ROLE_BATCH:
+        await _say(bot, tg, t("team_more", lang, n=len(todo) - ROLE_BATCH),
+                   InlineKeyboardMarkup().add(Btn(t("team_roles_btn", lang, n=len(todo) - ROLE_BATCH), callback_data="tgm")))
+
+
+async def roles_callback(call: types.CallbackQuery):
+    lang = await lang_of(call.from_user.id) or "uz"
+    if not await _founder(call.from_user.id):
+        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        return
+    await call.answer()
+    await send_role_cards(call.bot, call.from_user.id, lang)
+
+
+async def set_role(call: types.CallbackQuery):
+    """Нажали раздел на карточке человека: запоминаем, кнопки остаются — можно передумать."""
+    from app_telegram import team_groups as TG
+    lang = await lang_of(call.from_user.id) or "uz"
+    if not await _founder(call.from_user.id):
+        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        return
+    _, role, tg = call.data.split(":")
+    await sync_to_async(TG.set_role)(int(tg), role)
+    await call.answer(t("team_hidden", lang) if role == "hide" else t("team_role_set", lang, section=t(f"team_{role}", lang)))
+    if role != "hide":
+        asyncio.create_task(TS.check_photos(call.bot, [int(tg)]))
+    try:
+        await call.message.edit_reply_markup(_role_kb(int(tg), lang, chosen=role))
+    except exceptions.TelegramAPIError:
+        pass
 
 
 async def _say(bot, tg: int, text: str, kb=None):
@@ -132,6 +208,8 @@ async def _sync_and_tell(bot, tg: int, chat_id: int, lang: str):
     kb = InlineKeyboardMarkup().add(Btn(t("team_review", lang, n=len(wait)), callback_data="tgr")) if wait else None
     await _say(bot, tg, t("team_done", lang, title=title, section=t(f"team_{g['section']}", lang), total=res["total"],
                           reg=res["registered"], site=len(ids & shown), wait=len(wait)), kb)
+    if g["section"] == TG.MIXED and await sync_to_async(TG.needs_role)(chat_id):
+        await send_role_cards(bot, tg, lang, chat_id)
 
 
 async def pick_section(call: types.CallbackQuery):
@@ -183,8 +261,14 @@ async def status(message: types.Message):
     for s in TG.SECTIONS:
         names = ", ".join(escape(g["title"]) for g in gs.values() if g["section"] == s) or "—"
         lines.append(f"<b>{t(f'team_{s}', lang)}</b>: {count[s]}\n{names}")
+    mixed = ", ".join(escape(g["title"]) for g in gs.values() if g["section"] == TG.MIXED)
+    if mixed:
+        lines.append(f"<b>{t('team_mixed', lang)}</b>\n{mixed}")
     wait = len(await sync_to_async(TG.waiting)())
     kb = InlineKeyboardMarkup(row_width=1).add(Btn(t("team_refresh", lang), callback_data="tgs"))
+    norole = len(await sync_to_async(TG.needs_role)())
+    if norole:
+        kb.add(Btn(t("team_roles_btn", lang, n=norole), callback_data="tgm"))
     if wait:
         kb.add(Btn(t("team_review", lang, n=wait), callback_data="tgr"))
     for chat_id, g in gs.items():           # ошиблись разделом — нажать и выбрать заново
@@ -230,6 +314,10 @@ async def _card(bot, tg: int, user, why: str, lang: str):
     if has:
         kb.insert(Btn(t("team_show", lang), callback_data=f"tgf:s:{user.tg_id}"))
     kb.insert(Btn(t("team_hide", lang), callback_data=f"tgf:h:{user.tg_id}"))
+    from app_telegram.team_groups import SECTIONS
+    chosen = (await sync_to_async(TG.roles)()).get(user.tg_id)
+    for s in SECTIONS:                       # раздел на сайте — можно поменять в любой момент
+        kb.insert(Btn(("✅ " if s == chosen else "") + t(f"team_{s}", lang), callback_data=f"tgp:{s}:{user.tg_id}"))
     try:
         if has:
             from PIL import Image, ImageOps
@@ -284,6 +372,26 @@ async def decide(call: types.CallbackQuery):
         pass
 
 
+async def reask_media_once(bot):
+    """Разово после обновления (23.12.2026): про группы Media Team основатель получил старый вопрос без кнопки
+    «Смешанная». Спрашиваем заново — только если бот в группе, а группа ещё не подключена."""
+    from app_telegram import team_groups as TG
+    from tgbot.services.lang import _aclient
+    if not await _aclient().set("team:reask:media:20261223", 1, nx=True):
+        return
+    linked = await sync_to_async(TG.groups)()
+    for chat_id in (-1003908251719, -1003153649566):
+        if chat_id in linked or not await TS.is_inside(bot, chat_id):
+            continue
+        try:
+            title = escape((await bot.get_chat(chat_id)).title or "—")
+        except exceptions.TelegramAPIError:
+            continue
+        for tg in await _founders():
+            lang = await lang_of(tg) or "uz"
+            await _say(bot, tg, t("team_ask", lang, title=title), _section_kb(chat_id, lang))
+
+
 def register_team_groups(dp: Dispatcher):
     """До register_group_chat: тот забирает все сообщения групп."""
     dp.register_my_chat_member_handler(bot_moved)
@@ -297,3 +405,5 @@ def register_team_groups(dp: Dispatcher):
     dp.register_callback_query_handler(change, lambda c: c.data.startswith("tgc:"), state="*")
     dp.register_callback_query_handler(review, text="tgr", state="*")
     dp.register_callback_query_handler(decide, lambda c: c.data.startswith("tgf:"), state="*")
+    dp.register_callback_query_handler(roles_callback, text="tgm", state="*")
+    dp.register_callback_query_handler(set_role, lambda c: c.data.startswith("tgp:"), state="*")

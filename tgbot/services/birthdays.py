@@ -5,13 +5,17 @@
     основателю (BIRTHDAY_OWNER) — список, у кого сегодня праздник. Один раз в год на человека.
   • Рассылка «когда у вас день рождения?» тем, у кого даты нет: только после кнопки основателя.
     Перезапуск бота посреди рассылки её не обрывает и не дублирует.
+  • Кто не ответил — спрашиваем ещё раз через 3 дня и ещё через 7, днём; потом больше не беспокоим.
+  • /kuzat @ник (только основатель) — заметное сообщение, когда этот человек напишет дату.
 
 Redis: bday:gift:<год>:<id> — подарен; bday:asked — кому отправлен вопрос; bday:ask:on — рассылка идёт;
-bday:ask:ok / bday:ask:fail — счётчики; bday:offer — основателю уже предложили рассылку.
+bday:ask:ok / bday:ask:fail — счётчики; bday:again — tg → «сколько раз спросили:когда» (повторы); bday:watch — ник → tg, за кем следит основатель;
+bday:offer — основателю уже предложили рассылку.
 """
 import asyncio
 import logging
 import os
+import time
 from html import escape
 
 from aiogram import types
@@ -29,6 +33,8 @@ LAST_HOUR = 22
 POINTS = int(os.environ.get("BIRTHDAY_POINTS", "10"))
 OWNER = os.environ.get("BIRTHDAY_OWNER", "salo_kh").strip().lstrip("@").lower()
 CHECK_EVERY = 300
+AGAIN_AFTER = {1: 3 * 86400, 2: 7 * 86400}      # спросили столько раз → следующий вопрос через
+AGAIN_HOURS = range(11, 20)
 _asking = asyncio.Lock()
 
 
@@ -162,6 +168,8 @@ async def ask_due(bot) -> int:
             if not await r.sadd("bday:asked", tg):
                 continue
             ok = await _send(bot, tg, t("bday_ask", langs.get(tg), pts=POINTS))
+            if ok:                             # заблокировал бота — повторять незачем
+                await r.hset("bday:again", tg, f"1:{int(time.time())}")
             await r.incr("bday:ask:ok" if ok else "bday:ask:fail")
             await asyncio.sleep(0.06)
         await r.delete("bday:ask:on")
@@ -170,6 +178,71 @@ async def ask_due(bot) -> int:
             await _send(bot, boss.tg_id, t("bday_all_done", await lang_of(boss.tg_id),
                                            ok=int(await r.get("bday:ask:ok") or 0), fail=int(await r.get("bday:ask:fail") or 0)))
         return len(people)
+
+
+async def ask_again(bot, now=None) -> int:
+    """Повторный вопрос тем, кто не ответил. Работает только после первой рассылки: до неё список пуст."""
+    now = timezone.localtime(now or timezone.now())
+    if now.hour not in AGAIN_HOURS:
+        return 0
+    r, ts, sent = _aclient(), int(now.timestamp()), 0
+    waiting = {int(k): [int(x) for x in v.split(":")] for k, v in (await r.hgetall("bday:again")).items()}
+    if not waiting:
+        return 0
+    silent = set(await _without_date())
+    for tg in [x for x in waiting if x not in silent]:
+        await r.hdel("bday:again", tg)                      # ответил
+    due = [tg for tg, (n, at) in waiting.items() if tg in silent and ts - at >= AGAIN_AFTER[n]]
+    langs = await langs_of(due)
+    for tg in due:
+        n = waiting[tg][0] + 1
+        # отметка до отправки, чтобы перезапуск не прислал второй раз
+        if n in AGAIN_AFTER:
+            await r.hset("bday:again", tg, f"{n}:{ts}")
+        else:
+            await r.hdel("bday:again", tg)
+        if await _send(bot, tg, t("bday_again", langs.get(tg), pts=POINTS)):
+            sent += 1
+        else:
+            await r.hdel("bday:again", tg)
+        await asyncio.sleep(0.06)
+    return sent
+
+
+# ─────────────────────────── основатель ждёт ответа конкретного человека ───────────────────────────
+
+@sync_to_async
+def _by_username(name: str):
+    from app_telegram.models import TGUser
+    return TGUser.objects.filter(Q(username__iexact=name) | Q(username__iexact=f"@{name}"), tg_id__isnull=False).first()
+
+
+async def watch(name: str) -> tuple[bool, object]:
+    """Включить или выключить. → (теперь следим?, человек из базы или None)"""
+    r, name = _aclient(), name.lower()
+    if await r.hdel("bday:watch", name):
+        return False, None
+    user = await _by_username(name)
+    await r.hset("bday:watch", name, user.tg_id if user else 0)
+    return True, user
+
+
+async def watched() -> list:
+    return sorted(await _aclient().hkeys("bday:watch"))
+
+
+async def tell_if_watched(bot, tg_id: int, username: str, born):
+    """Человек, за которым следит основатель, написал дату. Узнаём и по нику, и по id: ник могли сменить."""
+    try:
+        names = await _aclient().hgetall("bday:watch")
+        name = (username or "").lower()
+        if name not in names:
+            name = next((k for k, v in names.items() if int(v) == tg_id), None)
+        boss = await owner() if name else None
+        if boss:
+            await _send(bot, boss.tg_id, t("bday_watch_hit", await lang_of(boss.tg_id), who=f"@{escape(name.upper())}", date=born.strftime("%d.%m.%Y")))
+    except Exception:
+        log.exception("birthday watch")
 
 
 async def offer_once(bot):
@@ -182,7 +255,7 @@ async def offer_once(bot):
 async def birthdays_loop(bot):
     await asyncio.sleep(25)
     while True:
-        for step in (offer_once, ask_due, greet_due):
+        for step in (offer_once, greet_due, ask_due, ask_again):
             try:
                 await step(bot)
             except Exception:

@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 from datetime import timedelta
 from dotenv import load_dotenv
+from .secret_key import load_or_create
 load_dotenv()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -23,11 +24,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-# ВАЖНО: задай DJANGO_SECRET_KEY в .env (длинная случайная строка).
-# Этим ключом подписываются JWT-токены входа (сайт, Mini App): старое
-# значение лежит в git, и с ним любой может подделать токен любого юзера.
-# После смены все просто перелогинятся (Mini App — автоматически).
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or '123456qwerty'
+# Этим ключом подписываются токены входа (сайт, Mini App) и ссылки на файлы. Берём из .env;
+# не задан — создаём сами в backups/ (в git и образы эта папка не попадает).
+LEGACY_SECRET_KEY = '123456qwerty'      # был здесь раньше; годится только для проверки ссылок на выданные сертификаты
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or load_or_create(BASE_DIR / "backups" / ".secret_key")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False

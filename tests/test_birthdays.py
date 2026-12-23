@@ -1,6 +1,6 @@
 """🎂 Дни рождения: дата в ответе при режиме скриншотов, поздравление, баллы, сообщение основателю, рассылка вопроса."""
 import os, sys, asyncio
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
 os.environ["SHOT_ONLY"] = "1"; os.environ["PROOF_MODERATORS"] = "salo_kh,shahlo_zarifova"
@@ -102,8 +102,27 @@ check(sorted(x[0] for x in asks) == [1, 2, 22, 23, 24, 25], "вопрос — в
 check([x[1] for x in asks if x[0] == 23] == [t("bday_ask", "ru", pts=10)], "каждому на его языке")
 check(OUT[-1][:2] == (1, t("bday_all_done", "uz", ok=6, fail=1)), "итог основателю")
 tap(1, "bdall:go"); check(not [x for x in OUT if x[0] == 24], "повторное нажатие не дублирует")
+# ── повторный вопрос ──
+def again(days, hour=12): OUT.clear(); return asyncio.run(BD.ask_again(bot, T0.replace(hour=hour) + timedelta(days=days)))
+T0 = timezone.localtime(); again_to = lambda: sorted(x[0] for x in OUT)
+check(again(2) == 0 and again(3.5, 3) == 0, "раньше трёх дней и ночью не напоминаем")
+say(25, "01.02.2005"); check(again(4) == 5 and again_to() == [1, 2, 22, 23, 24] and not L._sync.hexists("bday:again", 25), "через 3 дня — только тем, кто не ответил")
+check(t("bday_again", "ru", pts=10) in [x[1] for x in OUT], "на языке человека")
+check(again(5) == 0 and again(10) == 0, "потом неделю тихо"); BLOCKED.add(24)
+check(again(12) == 4 and again(40) == 0 and not L._sync.hgetall("bday:again"), "ещё раз через 7 дней — и больше никогда")
+# ── основатель ждёт ответа человека ──
+say(2, "/kuzat @some_nick"); check(not L._sync.hgetall("bday:watch"), "/kuzat — только основателю")
+TGUser.objects.filter(tg_id=23).update(username="Some_Nick")
+say(1, "/kuzat @some_nick"); check(OUT[0][1] == t("bday_watch_on", "uz", u="some_nick") and len(OUT) == 1, "следим")
+say(1, "/kuzat"); check("@some_nick" in OUT[0][1], "список")
+say(23, "02.03.2004"); check([x[0] for x in OUT] == [23, 1] and "@SOME_NICK" in OUT[1][1] and "02.03.2004" in OUT[1][1] and OUT[0][1] == t("bday_saved", "uz", date="02.03.2004"), "написал дату → основателю большое сообщение, человеку — обычный ответ")
+say(22, "02.03.2004"); check([x[0] for x in OUT] == [22], "про остальных — без отдельного сообщения")
+say(1, "/kuzat @some_nick"); check(OUT[0][1] == t("bday_watch_off", "uz", u="some_nick"), "повтор команды — отмена")
+say(1, "/kuzat @some_nick"); check("02.03.2004" in OUT[-1][1], "дата уже есть — показываем сразу"); say(1, "/kuzat @some_nick")
+say(1, "/kuzat @nobody_here"); check(OUT[-1][1] == t("bday_watch_unknown", "uz", u="nobody_here"), "ника нет в базе — предупреждаем")
 say(1, "05.05.1999"); salo.refresh_from_db(); check(salo.birth_date == date(1999, 5, 5), "модератор тоже может ответить датой")
 
+BLOCKED.clear()
 async def not_member(bot_, tg, **k): return False
 S.check = not_member; mw = SubscriptionMiddleware()
 def gate(text, uid):

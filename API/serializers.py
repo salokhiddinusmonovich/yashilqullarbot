@@ -4,7 +4,7 @@ from app_telegram.models import (
     TGUser, Article, Tag, TeamMemberYashilQullar, ArticleImage, EcoProject, EcoProjectImage,
     ProjectParticipation, Partner,
 )
-from app_telegram import birth
+from app_telegram import birth, districts, logins
 from app_telegram.thumbs import thumb_url
 
 
@@ -19,7 +19,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         fields = [
            "id", 'tg_id', 'fullname', 'username', 'photo', 'region', 
             'balance', 'rank', 'projects_count', 
-            'birth_date', 'age', 'email', 'phone', 'education_place', 'experience', 'role'
+            'birth_date', 'district', 'occupation', 'age', 'email', 'phone', 'education_place', 'experience', 'role'
         ]
         # Запрещаем юзеру самому себе накручивать баланс, ранг и роль через PATCH (роль Founder одобряет баллы);
         # username берём только из Telegram: по нему даётся право одобрять (PROOF_MODERATORS)
@@ -47,9 +47,20 @@ class ProfileSerializer(serializers.ModelSerializer):
     # Приводим "" к None — та же логика, что уже используется в
     # TelegramLoginView/GoogleLoginView для этой же причины.
     def validate_email(self, value):
-        if value == '':
+        if not value:
             return None
-        return value
+        if TGUser.objects.filter(email__iexact=value).exclude(pk=getattr(self.instance, 'pk', None)).exists():
+            raise serializers.ValidationError("This email is already taken.")
+        return value.lower()
+
+    def validate(self, attrs):
+        # район должен быть из выбранного региона; сменили регион — прежний район сбрасываем
+        region = attrs.get('region', getattr(self.instance, 'region', None))
+        if attrs.get('district') and attrs['district'] not in districts.names(region):
+            raise serializers.ValidationError({'district': "Unknown district for this region."})
+        if 'region' in attrs and 'district' not in attrs and getattr(self.instance, 'district', None) not in districts.names(region):
+            attrs['district'] = None
+        return attrs
 
 
 def _thumb(serializer, field):
@@ -181,7 +192,8 @@ class RegisterSerializer(serializers.ModelSerializer):
         fields = ['fullname', 'email', 'password']
  
     def validate_email(self, value):
-        existing = TGUser.objects.filter(email=value).first()
+        value = value.lower()
+        existing = TGUser.objects.filter(email__iexact=value).first()
         if existing:
             if existing.tg_id:
                 # Уже зарегистрирован через Telegram-бота — это не "email занят",
@@ -222,9 +234,13 @@ class PasswordLoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True)
  
     def validate(self, attrs):
-        try:
-            user = TGUser.objects.get(email=attrs['email'])
-        except TGUser.DoesNotExist:
+        if logins.blocked(attrs['email']):
+            raise serializers.ValidationError("Too many failed attempts. Please try again in 15 minutes.")
+        # сначала точное совпадение: в старых записях могли остаться адреса, отличающиеся только регистром
+        same = TGUser.objects.filter(email__iexact=attrs['email'])
+        user = same.filter(email=attrs['email']).first() or same.first()
+        if not user:
+            logins.failed(attrs['email'])
             raise serializers.ValidationError("Invalid email or password.")
  
         if not user.password:
@@ -238,8 +254,10 @@ class PasswordLoginSerializer(serializers.Serializer):
             )
  
         if not user.check_password(attrs['password']):
+            logins.failed(attrs['email'])
             raise serializers.ValidationError("Invalid email or password.")
  
+        logins.succeeded(attrs['email'])
         attrs['user'] = user
         return attrs
 

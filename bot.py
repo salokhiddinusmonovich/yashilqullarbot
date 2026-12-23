@@ -232,6 +232,12 @@ async def main():
     except Exception:
         logging.getLogger(__name__).exception("proof topup")
 
+    try:                                  # разово: заново спросить про Media Team с кнопкой «Смешанная»
+        from tgbot.handlers.team_groups import reask_media_once
+        await reask_media_once(bot)
+    except Exception:
+        logging.getLogger(__name__).exception("team reask")
+
     # 👥 Команда на сайте: новые фото — раз в полчаса, полная сверка групп — ночью (tgbot/services/team_sync.py)
     asyncio.create_task(team_loop(bot))
 

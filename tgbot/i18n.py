@@ -59,6 +59,14 @@ REGIONS = {
     "tashkent_s": ("Toshkent shahri", "город Ташкент", "Tashkent City"),
 }
 
+OCCUPATIONS = {
+    "school": ("🎒 Maktab o'quvchisi", "🎒 Школьник", "🎒 School student"),
+    "college": ("📘 Kollej yoki litsey", "📘 Колледж или лицей", "📘 College or lyceum"),
+    "university": ("🎓 Talaba", "🎓 Студент", "🎓 University student"),
+    "work": ("💼 Ishlayman", "💼 Работаю", "💼 Working"),
+    "other": ("🙂 Boshqa", "🙂 Другое", "🙂 Other"),
+}
+
 ROLES = {
     "volunteer": ("Volontyor", "Волонтёр", "Volunteer"),
     "coordinator": ("Koordinator", "Координатор", "Coordinator"),
@@ -93,6 +101,15 @@ def _pick(table: dict, code, lang):
 
 def region_label(code, lang=None):
     return _pick(REGIONS, code, lang) if code else t("not_set", lang)
+
+
+def occupation_label(code, lang=None):
+    return _pick(OCCUPATIONS, code, lang)
+
+
+def occupation_from_text(text: str):
+    text = (text or "").strip()
+    return next((code for code, labels in OCCUPATIONS.items() if text in labels), None)
 
 
 def role_label(code, lang=None):
@@ -146,7 +163,6 @@ TEXTS = {
     "btn_change_photo": {"uz": "📸 Rasmni yangilash", "ru": "📸 Обновить фото", "en": "📸 Update photo"},
     "btn_change_name": {"uz": "✍️ Ismni o'zgartirish", "ru": "✍️ Изменить имя", "en": "✍️ Change name"},
     "btn_change_region": {"uz": "📍 Hududni o'zgartirish", "ru": "📍 Изменить регион", "en": "📍 Change region"},
-    "btn_no_experience": {"uz": "Tajribaga ega emasman", "ru": "Опыта нет", "en": "I have no experience"},
     "btn_shop": {"uz": "🛍️ Eko-Shop", "ru": "🛍️ Эко-магазин", "en": "🛍️ Eco Shop"},
     "btn_skip": {"uz": "⏭ O'tkazib yuborish", "ru": "⏭ Пропустить", "en": "⏭ Skip"},
 
@@ -256,6 +272,29 @@ TEXTS = {
     "bday_all_started": {"uz": "🚀 Yuborish boshlandi. Tugagach yozaman.", "ru": "🚀 Рассылка началась. Напишу, когда закончу.", "en": "🚀 Sending. I'll write when it's done."},
     "bday_all_later": {"uz": "Yuborilmadi. Istalgan payt: /tugilgan_kun", "ru": "Не отправлено. Вернуться к этому: /tugilgan_kun", "en": "Not sent. Come back any time: /tugilgan_kun"},
     "bday_all_done": {"uz": "✅ Yetkazildi: <b>{ok}</b>. Botni bloklagan: {fail}.", "ru": "✅ Доставлено: <b>{ok}</b>. Не дошло (заблокировали бота): {fail}.", "en": "✅ Delivered: <b>{ok}</b>. Not delivered (blocked the bot): {fail}."},
+    "login_ask": {
+        "uz": "🔐 Kimdir saytga <b>sizning nomingizdan</b> kirmoqchi.\n\nBu siz bo'lsangiz va saytni hozir o'zingiz ochgan bo'lsangiz, tasdiqlang. Havolani boshqa odam yuborgan bo'lsa, «Yo'q» ni bosing.",
+        "ru": "🔐 Кто-то входит на сайт <b>под вашим именем</b>.\n\nЕсли это вы и сайт открыли сами, подтвердите. Если ссылку прислал кто-то другой, нажмите «Нет».",
+        "en": "🔐 Someone is signing in to the website <b>as you</b>.\n\nIf it's you and you opened the site yourself, confirm. If someone sent you this link, tap “No”.",
+    },
+    "btn_login_yes": {"uz": "✅ Ha, bu men", "ru": "✅ Да, это я", "en": "✅ Yes, it's me"},
+    "btn_login_no": {"uz": "❌ Yo'q", "ru": "❌ Нет", "en": "❌ No"},
+    "tglink_ask": {
+        "uz": "🔗 Bu Telegramni saytdagi hisobga bog'laymizmi?\n\n👤 <b>{name}</b>\n📧 {email}\n\nBu sizning hisobingiz bo'lmasa, «Yo'q» ni bosing.",
+        "ru": "🔗 Привязать этот Telegram к аккаунту на сайте?\n\n👤 <b>{name}</b>\n📧 {email}\n\nЕсли это не ваш аккаунт, нажмите «Нет».",
+        "en": "🔗 Link this Telegram to a website account?\n\n👤 <b>{name}</b>\n📧 {email}\n\nIf this isn't your account, tap “No”.",
+    },
+    "tglink_has_account": {
+        "uz": "Bu Telegramda allaqachon hisobingiz bor. Saytga «Telegram orqali kirish» tugmasi bilan kiring: ballar va tadbirlar o'sha yerda.",
+        "ru": "У этого Telegram уже есть аккаунт. Войдите на сайт кнопкой «Войти через Telegram»: ваши баллы и мероприятия там.",
+        "en": "This Telegram already has an account. Sign in to the website with “Log in with Telegram”: your points and events are there.",
+    },
+    "login_refused": {"uz": "Kirish bekor qilindi.", "ru": "Вход отменён.", "en": "Sign-in cancelled."},
+    "password_blocked": {
+        "uz": "❌ Juda ko'p noto'g'ri urinish. 15 daqiqadan keyin qayta urinib ko'ring yoki boshqa usulni tanlang 👇",
+        "ru": "❌ Слишком много неверных попыток. Попробуйте через 15 минут или выберите другой способ 👇",
+        "en": "❌ Too many wrong attempts. Try again in 15 minutes or choose another way 👇",
+    },
     "login_confirmed": {
         "uz": "✅ <b>Kirish tasdiqlandi!</b>\n\nSayt ochiq turgan oynaga qayting — siz allaqachon hisobingizdasiz.",
         "ru": "✅ <b>Вход подтверждён!</b>\n\nВернитесь на вкладку с сайтом — вы уже в аккаунте.",
@@ -442,68 +481,94 @@ TEXTS = {
     "profile_ready": {"uz": "🎉 Profilingiz tayyor!", "ru": "🎉 Профиль готов!", "en": "🎉 Your profile is ready!"},
 
     # ── регистрация ──
+    # номер вопроса («2/6») добавляет сама анкета — tgbot/handlers/register.py
     "reg_ask_name": {
-        "uz": "<b>1/8</b> · ✍️ Ism va familiyangizni kiriting",
-        "ru": "<b>1/8</b> · ✍️ Введите имя и фамилию",
-        "en": "<b>1/8</b> · ✍️ Enter your first and last name",
+        "uz": "✍️ Ism va familiyangizni yozing, masalan: <code>Aziza Karimova</code>\n<i>Sertifikatda shunday yoziladi.</i>",
+        "ru": "✍️ Напишите имя и фамилию, например: <code>Азиза Каримова</code>\n<i>Так они будут в сертификате.</i>",
+        "en": "✍️ Enter your first and last name, e.g. <code>Aziza Karimova</code>\n<i>This is how they'll appear on your certificate.</i>",
+    },
+    "reg_bad_name": {
+        "uz": "Ism va familiyani harflar bilan yozing, masalan: <code>Aziza Karimova</code>",
+        "ru": "Напишите имя и фамилию буквами, например: <code>Азиза Каримова</code>",
+        "en": "Please write your first and last name in letters, e.g. <code>Aziza Karimova</code>",
     },
     "reg_ask_birth": {
-        "uz": "<b>2/8</b> · 🎂 Tug'ilgan kuningizni yozing, masalan: <code>15.03.2008</code>\n<i>Uni faqat jamoamiz ko'radi.</i>",
-        "ru": "<b>2/8</b> · 🎂 Напишите дату рождения, например: <code>15.03.2008</code>\n<i>Её видит только наша команда.</i>",
-        "en": "<b>2/8</b> · 🎂 Enter your date of birth as day.month.year, e.g. <code>15.03.2008</code>\n<i>Only our team can see it.</i>",
+        "uz": "🎂 Tug'ilgan kuningizni yozing, masalan: <code>15.03.2008</code>\n<i>Uni faqat jamoamiz ko'radi.</i>",
+        "ru": "🎂 Напишите дату рождения, например: <code>15.03.2008</code>\n<i>Её видит только наша команда.</i>",
+        "en": "🎂 Enter your date of birth as day.month.year, e.g. <code>15.03.2008</code>\n<i>Only our team can see it.</i>",
     },
     "reg_bad_birth": {
         "uz": "Sanani tushunmadim. Kun.oy.yil tartibida yozing, masalan: <code>15.03.2008</code>",
         "ru": "Не получилось понять дату. Напишите день.месяц.год, например: <code>15.03.2008</code>",
         "en": "I couldn't read that date. Use day.month.year, e.g. <code>15.03.2008</code>",
     },
-    "reg_ask_email": {
-        "uz": "<b>3/8</b> · 📧 Email manzilingizni kiriting 👇",
-        "ru": "<b>3/8</b> · 📧 Введите ваш email 👇",
-        "en": "<b>3/8</b> · 📧 Enter your email 👇",
+    "reg_ask_district": {
+        "uz": "🏘 Qaysi tuman yoki shahardansiz? Tugmani tanlang 👇",
+        "ru": "🏘 Из какого вы района или города? Выберите кнопкой 👇",
+        "en": "🏘 Which district or city are you from? Pick one below 👇",
     },
-    "reg_bad_email": {
-        "uz": "Iltimos, to‘g‘ri email kiriting (mas: user@gmail.com)",
-        "ru": "Пожалуйста, введите корректный email (например: user@gmail.com)",
-        "en": "Please enter a valid email (e.g. user@gmail.com)",
+    "reg_ask_occupation": {
+        "uz": "🎒 Hozir nima bilan shug'ullanasiz? 👇",
+        "ru": "🎒 Чем вы сейчас занимаетесь? 👇",
+        "en": "🎒 What do you do at the moment? 👇",
     },
+    "reg_bad_text": {
+        "uz": "Iltimos, javobni matn bilan yozing.",
+        "ru": "Пожалуйста, ответьте текстом.",
+        "en": "Please answer with text.",
+    },
+    "reg_photo_failed": {
+        "uz": "Rasm yuklanmadi. Yana bir marta yuboring yoki o'tkazib yuboring.",
+        "ru": "Фото не загрузилось. Отправьте ещё раз или пропустите.",
+        "en": "The photo didn't upload. Send it again or skip.",
+    },
+    "reg_unfinished": {
+        "uz": "📝 Ro'yxatdan o'tish oxirigacha yetmagan: tadbirlarni ko'rish uchun yana bir necha savol qoldi.",
+        "ru": "📝 Регистрация не закончена: осталось несколько вопросов, чтобы видеть мероприятия.",
+        "en": "📝 Your sign-up isn't finished: a few more questions and you'll see the events.",
+    },
+    "btn_reg_finish": {"uz": "📝 Davom etish", "ru": "📝 Закончить регистрацию", "en": "📝 Finish sign-up"},
+    "more_offer": {
+        "uz": "✨ Profilingizni to'ldirsangiz, sizga yaqin tadbirlarga taklif qilamiz. Istalgan savolni o'tkazib yuborish mumkin.",
+        "ru": "✨ Дополните профиль, и мы сможем звать вас на мероприятия рядом. Любой вопрос можно пропустить.",
+        "en": "✨ Complete your profile so we can invite you to events nearby. You can skip any question.",
+    },
+    "btn_more": {"uz": "✨ Profilni to'ldirish", "ru": "✨ Дополнить профиль", "en": "✨ Complete my profile"},
+    "btn_more_stop": {"uz": "✅ Yetarli", "ru": "✅ Хватит", "en": "✅ That's enough"},
+    "more_done": {"uz": "✅ Rahmat, profilingiz saqlandi!", "ru": "✅ Спасибо, профиль сохранён!", "en": "✅ Thanks, your profile is saved!"},
+    "more_nothing": {"uz": "✅ Profilingiz to'liq.", "ru": "✅ Профиль уже заполнен.", "en": "✅ Your profile is already complete."},
     "reg_ask_region": {
-        "uz": "<b>4/8</b> · 📍 Qaysi hududdansiz? Pastdagi tugmalardan tanlang 👇",
-        "ru": "<b>4/8</b> · 📍 Из какого вы региона? Выберите кнопкой ниже 👇",
-        "en": "<b>4/8</b> · 📍 Which region are you from? Pick one below 👇",
+        "uz": "📍 Qaysi hududdansiz? Pastdagi tugmalardan tanlang 👇",
+        "ru": "📍 Из какого вы региона? Выберите кнопкой ниже 👇",
+        "en": "📍 Which region are you from? Pick one below 👇",
     },
     "reg_ask_education": {
-        "uz": "<b>5/8</b> · 🎓 O‘qish joyingizni kiriting 👇",
-        "ru": "<b>5/8</b> · 🎓 Где вы учитесь? 👇",
-        "en": "<b>5/8</b> · 🎓 Where do you study? 👇",
+        "uz": "🎓 O‘qish joyingizni kiriting 👇",
+        "ru": "🎓 Где вы учитесь? 👇",
+        "en": "🎓 Where do you study? 👇",
     },
     "reg_ask_experience": {
-        "uz": "<b>6/8</b> · <b>Volontyorlik tajribangiz haqida batafsil ma'lumot bering:</b>\n\n"
+        "uz": "<b>Volontyorlik tajribangiz haqida batafsil ma'lumot bering:</b>\n\n"
               "Qaysi tashkilotlarda bo'lgansiz va nima ishlar qilgansiz? Bu biz uchun juda muhim! 👇",
-        "ru": "<b>6/8</b> · <b>Расскажите о вашем волонтёрском опыте:</b>\n\n"
+        "ru": "<b>Расскажите о вашем волонтёрском опыте:</b>\n\n"
               "В каких организациях были и чем занимались? Для нас это очень важно! 👇",
-        "en": "<b>6/8</b> · <b>Tell us about your volunteering experience:</b>\n\n"
+        "en": "<b>Tell us about your volunteering experience:</b>\n\n"
               "Which organizations were you in and what did you do? This matters a lot to us! 👇",
     },
     "reg_ask_photo": {
-        "uz": "<b>7/8</b> · 📸 Profil rasmingizni yuklang",
-        "ru": "<b>7/8</b> · 📸 Загрузите фото для профиля",
-        "en": "<b>7/8</b> · 📸 Upload a profile photo",
+        "uz": "📸 Profil rasmingizni yuklang",
+        "ru": "📸 Загрузите фото для профиля",
+        "en": "📸 Upload a profile photo",
     },
     "reg_ask_phone": {
-        "uz": "<b>8/8</b> · 📱 Telefon raqamingizni yuboring — pastdagi tugmani bosing 👇",
-        "ru": "<b>8/8</b> · 📱 Отправьте номер телефона — нажмите кнопку ниже 👇",
-        "en": "<b>8/8</b> · 📱 Share your phone number — tap the button below 👇",
+        "uz": "📱 Telefon raqamingizni yuboring — pastdagi tugmani bosing 👇",
+        "ru": "📱 Отправьте номер телефона — нажмите кнопку ниже 👇",
+        "en": "📱 Share your phone number — tap the button below 👇",
     },
     "reg_other_phone": {
         "uz": "⚠️ Bu boshqa odamning raqami ko'rinadi. Iltimos, faqat pastdagi tugma orqali O'ZINGIZNING raqamingizni yuboring 👇",
         "ru": "⚠️ Похоже, это чужой номер. Отправьте СВОЙ номер кнопкой ниже 👇",
         "en": "⚠️ That looks like someone else's number. Please share YOUR own number with the button below 👇",
-    },
-    "reg_email_taken": {
-        "uz": "⚠️ Bu email band. Iltimos, boshqa email kiriting 👇",
-        "ru": "⚠️ Этот email уже занят. Введите другой 👇",
-        "en": "⚠️ This email is taken. Please enter another one 👇",
     },
     "reg_already": {
         "uz": "Siz allaqachon ro'yxatdan o'tgansiz ✅",
@@ -514,69 +579,6 @@ TEXTS = {
         "uz": "✅ Ro'yxatdan o'tish muvaffaqiyatli yakunlandi!",
         "ru": "✅ Регистрация успешно завершена!",
         "en": "✅ Registration complete!",
-    },
-
-    # ── инструкция ──
-    "guide_volunteer": {
-        "uz": "📖 <b>Botdan qanday foydalaniladi?</b>\n\n"
-              "Tadbirda qatnashish va sertifikat olish uchun 3 qadam:\n\n"
-              "1️⃣ <b>🌱 Tadbirlar → 📅 Kelgusi tadbirlar</b> — tadbirni tanlang va "
-              "<b>«✅ Ro'yxatdan o'tish»</b> tugmasini bosing.\n"
-              "❗ Botda ro'yxatdan o'tish — bu tadbirga yozilish degani EMAS. "
-              "Har bir tadbirga alohida yozilish kerak!\n\n"
-              "2️⃣ Tadbir kuni <b>🌿 Mening QR-kodim</b> ni oching va koordinatorga ko'rsating.\n\n"
-              "3️⃣ Koordinator skaner qilgach, sizga <b>+10 ball</b> tushadi va kelganingiz tasdiqlanadi. ✅\n\n"
-              "🎓 <b>Sertifikat</b> tadbirdan keyingi kuni ertalab botga o'zi keladi (PDF). Barchasi — /sertifikat yoki ilovada Profil → «Sertifikatlarim».\n"
-              "❗ Faqat QR-kodi skaner qilinganlar sertifikat oladi.\n\n"
-              "👤 <b>Mening profilim</b> — ism, rasm, hudud, balans.\n"
-              "📍 Tadbirlar hududingiz bo'yicha ko'rsatiladi — hududingiz to'g'ri ekanini tekshiring.\n"
-              "🌐 Tilni <b>«🌐 Til · Язык · Language»</b> tugmasi orqali o'zgartirish mumkin.",
-        "ru": "📖 <b>Как пользоваться ботом?</b>\n\n"
-              "Чтобы участвовать в мероприятии и получить сертификат — 3 шага:\n\n"
-              "1️⃣ <b>🌱 Мероприятия → 📅 Предстоящие</b> — выберите мероприятие и нажмите "
-              "<b>«✅ Записаться»</b>.\n"
-              "❗ Регистрация в боте — это НЕ запись на мероприятие. "
-              "На каждое мероприятие нужно записываться отдельно!\n\n"
-              "2️⃣ В день мероприятия откройте <b>🌿 Мой QR-код</b> и покажите координатору.\n\n"
-              "3️⃣ После сканирования вам начислят <b>+10 баллов</b>, и участие будет подтверждено. ✅\n\n"
-              "🎓 <b>Сертификат</b> приходит в бот сам на следующее утро после мероприятия (PDF). Все — /sertifikat или в приложении Профиль → «Мои сертификаты».\n"
-              "❗ Сертификат получают только те, чей QR-код отсканирован.\n\n"
-              "👤 <b>Мой профиль</b> — имя, фото, регион, баланс.\n"
-              "📍 Мероприятия показываются по вашему региону — проверьте, что он указан верно.\n"
-              "🌐 Язык можно сменить кнопкой <b>«🌐 Til · Язык · Language»</b>.",
-        "en": "📖 <b>How does the bot work?</b>\n\n"
-              "3 steps to join an event and get a certificate:\n\n"
-              "1️⃣ <b>🌱 Events → 📅 Upcoming events</b> — pick an event and tap "
-              "<b>«✅ Register»</b>.\n"
-              "❗ Signing up in the bot is NOT the same as registering for an event. "
-              "You must register for each event separately!\n\n"
-              "2️⃣ On the event day open <b>🌿 My QR code</b> and show it to the coordinator.\n\n"
-              "3️⃣ Once scanned, you get <b>+10 points</b> and your attendance is confirmed. ✅\n\n"
-              "🎓 Your <b>certificate</b> arrives in the bot automatically the morning after the event (PDF). All of them — /sertifikat or in the app Profile → «My certificates».\n"
-              "❗ Only people whose QR code was scanned get a certificate.\n\n"
-              "👤 <b>My profile</b> — name, photo, region, balance.\n"
-              "📍 Events are shown by your region — make sure it's correct.\n"
-              "🌐 Change the language with the <b>«🌐 Til · Язык · Language»</b> button.",
-    },
-    "guide_coordinator": {
-        "uz": "\n\n🧑‍💼 <b>Koordinatorlar uchun:</b>\n"
-              "• Volontyorning QR-kodini telefon kamerasi bilan skaner qiling — havola botni "
-              "ochadi va kelgani avtomatik tasdiqlanadi.\n"
-              "• Agar volontyor tadbirga yozilmagan bo'lsa — bot uni <b>o'zi qo'shadi</b> "
-              "va kelgan deb belgilaydi. Saytga kirish shart emas.\n"
-              "• Qatnashchilar ro'yxati va Excel — /admin (faqat adminlar uchun).",
-        "ru": "\n\n🧑‍💼 <b>Для координаторов:</b>\n"
-              "• Отсканируйте QR-код волонтёра камерой телефона — ссылка откроет бота, "
-              "и участие подтвердится автоматически.\n"
-              "• Если волонтёр не записался на мероприятие — бот <b>сам добавит</b> его "
-              "и отметит пришедшим. Заходить на сайт не нужно.\n"
-              "• Списки участников и Excel — /admin (только для админов).",
-        "en": "\n\n🧑‍💼 <b>For coordinators:</b>\n"
-              "• Scan the volunteer's QR code with your phone camera — the link opens the bot "
-              "and attendance is confirmed automatically.\n"
-              "• If the volunteer didn't register for the event, the bot <b>adds them itself</b> "
-              "and marks them as attended. No need to open the website.\n"
-              "• Participant lists and Excel — /admin (admins only).",
     },
 
     # ── о нас / контакты / магазин ──
@@ -1167,9 +1169,9 @@ TEXTS = {
     "xl_sheet_participants": {"uz": "Qatnashchilar", "ru": "Участники", "en": "Participants"},
     "xl_sheet_users": {"uz": "Foydalanuvchilar", "ru": "Пользователи", "en": "Users"},
     "xl_event_headers": {
-        "uz": ["№", "F.I.Sh", "Telefon", "Email", "Telegram", "Hudud", "Yosh", "O'qish joyi", "Status", "Yozilgan vaqt"],
-        "ru": ["№", "ФИО", "Телефон", "Email", "Telegram", "Регион", "Возраст", "Место учёбы", "Статус", "Дата записи"],
-        "en": ["#", "Full name", "Phone", "Email", "Telegram", "Region", "Age", "Education", "Status", "Registered at"],
+        "uz": ["№", "F.I.Sh", "Telefon", "Email", "Telegram", "Hudud", "Yosh", "O'qish joyi", "Status", "Yozilgan vaqt", "Tuman", "Mashg'uloti"],
+        "ru": ["№", "ФИО", "Телефон", "Email", "Telegram", "Регион", "Возраст", "Место учёбы", "Статус", "Дата записи", "Район", "Занятие"],
+        "en": ["#", "Full name", "Phone", "Email", "Telegram", "Region", "Age", "Education", "Status", "Registered at", "District", "Occupation"],
     },
     "xl_user_headers": {
         "uz": ["ID", "F.I.Sh", "Telefon", "Email", "Telegram", "TG ID", "Hudud", "Yosh", "Rol", "Ball",
@@ -1570,6 +1572,15 @@ TEXTS = {
     "team_brand_face": {'uz': 'Brand Face', 'ru': 'Brand Face', 'en': 'Brand Face'},
     "team_coordinator": {'uz': 'Koordinatorlar', 'ru': 'Координаторы', 'en': 'Coordinators'},
     "team_mobilograph": {'uz': 'Mobilograflar', 'ru': 'Мобилографы', 'en': 'Mobilographers'},
+    "team_mixed_btn": {"uz": "🔀 Aralash: har kimni alohida belgilayman", "ru": "🔀 Смешанная: укажу каждому отдельно", "en": "🔀 Mixed: I'll set each person"},
+    "team_mixed": {"uz": "🔀 Aralash guruhlar", "ru": "🔀 Смешанные группы", "en": "🔀 Mixed groups"},
+    "team_roles_intro": {"uz": "🔀 Aralash guruhdagi {n} kishiga bo'lim tanlang. Belgilanmaguncha ular saytda ko'rinmaydi. 💡 — taxmin.",
+                         "ru": "🔀 Укажите раздел для {n} человек из смешанной группы. Пока раздел не выбран, на сайте их нет. 💡 — подсказка.",
+                         "en": "🔀 Pick a section for {n} people from the mixed group. They stay off the site until you do. 💡 — a guess."},
+    "team_roles_btn": {"uz": "🔀 Bo'lim tanlash ({n})", "ru": "🔀 Указать разделы ({n})", "en": "🔀 Set sections ({n})"},
+    "team_roles_none": {"uz": "✅ Aralash guruhlarda hammaga bo'lim tanlangan.", "ru": "✅ В смешанных группах разделы указаны у всех.", "en": "✅ Everyone in mixed groups has a section."},
+    "team_role_set": {"uz": "Saytda: {section}", "ru": "На сайте: {section}", "en": "On the site: {section}"},
+    "team_role_title": {"uz": "Guruhdagi unvoni: {title}", "ru": "Подпись в группе: {title}", "en": "Title in the group: {title}"},
     "team_none": {'uz': 'Bu jamoa guruhi emas', 'ru': 'Это не группа команды', 'en': 'Not a team group'},
     "team_ask": {'uz': "👥 Meni «{title}» guruhiga qo'shdingiz. Bu qaysi jamoa? A'zolari saytdagi «Jamoa» bo'limida chiqadi.", 'ru': '👥 Вы добавили меня в группу «{title}». Какая это команда? Её участники появятся на сайте в разделе «Команда».', 'en': '👥 You added me to “{title}”. Which team is it? Its members will appear in the Team section of the website.'},
     "team_need_admin": {'uz': "Meni guruhda <b>admin</b> qiling, aks holda kim kirib-chiqqanini ko'rmayman.", 'ru': 'Сделайте меня <b>админом</b> группы, иначе я не увижу, кто вступил и кто вышел.', 'en': "Please make me an <b>admin</b> of the group, otherwise I can't see who joins and leaves."},
@@ -1606,6 +1617,36 @@ TEXTS = {
     "proof_limit": {'uz': '📸 Bugun {n} ta skrinshot yubordingiz. Ertaga yana yuborishingiz mumkin.', 'ru': '📸 Сегодня вы уже прислали {n} скриншота. Завтра можно снова.', 'en': "📸 You've already sent {n} screenshots today. You can send more tomorrow."},
     "proof_dup": {'uz': 'Bu skrinshot allaqachon yuborilgan. Boshqasini yuboring.', 'ru': 'Этот скриншот уже присылали. Пришлите другой.', 'en': 'This screenshot was already sent. Please send a different one.'},
     "proof_bad": {'uz': "Rasmni ochib bo'lmadi. Skrinshotni qaytadan yuboring.", 'ru': 'Не получилось открыть картинку. Пришлите скриншот ещё раз.', 'en': "We couldn't open the image. Please send the screenshot again."},
+    "proof_guest": {"uz": "🆕 Ro'yxatdan o'tmagan: ballar ro'yxatdan o'tganda qo'shiladi", "ru": "🆕 Не зарегистрирован: баллы начислятся после регистрации", "en": "🆕 Not registered: points will be added on sign-up"},
+    "proof_n_held": {
+        "uz": "🎉 Skrinshot <b>#{id}</b> tasdiqlandi! <b>{pts} ball</b> sizni kutmoqda: ro'yxatdan o'tganingizda avtomatik qo'shiladi. Ro'yxatdan o'tish botda tez orada ochiladi 💚",
+        "ru": "🎉 Скриншот <b>#{id}</b> одобрен! <b>{pts} баллов</b> ждут вас: они начислятся сами, когда вы зарегистрируетесь. Регистрация в боте скоро откроется 💚",
+        "en": "🎉 Screenshot <b>#{id}</b> approved! <b>{pts} points</b> are waiting for you: they'll be added automatically when you sign up. Sign-up in the bot opens soon 💚",
+    },
+    "proof_claimed": {
+        "uz": "🎁 Skrinshotlaringiz uchun <b>+{pts} ball</b> hisobingizga qo'shildi 💚",
+        "ru": "🎁 <b>+{pts} баллов</b> за ваши скриншоты начислены 💚",
+        "en": "🎁 <b>+{pts} points</b> for your screenshots have been added 💚",
+    },
+    "proof_old_failed": {
+        "uz": "Bu kartadan odamni aniqlab bo'lmadi. Undan skrinshotni qayta yuborishini so'rang.",
+        "ru": "По этой карточке не получилось определить человека. Попросите прислать скриншот ещё раз.",
+        "en": "Couldn't identify the person from this card. Ask them to send the screenshot again.",
+    },
+    "bday_again": {
+        "uz": "🎂 Tug'ilgan kuningizni hali yozmadingiz.\n\nShu yerga yozib yuboring, masalan: <code>15.03.2008</code>. O'sha kuni sizni tabriklaymiz va <b>{pts} ball</b> sovg'a qilamiz 🎁",
+        "ru": "🎂 Мы всё ещё не знаем, когда у вас день рождения.\n\nНапишите дату прямо сюда, например: <code>15.03.2008</code>. В этот день поздравим вас и подарим <b>{pts} баллов</b> 🎁",
+        "en": "🎂 We still don't know your birthday.\n\nJust write the date here as day.month.year, e.g. <code>15.03.2008</code>. On that day we'll congratulate you and give you <b>{pts} points</b> 🎁",
+    },
+    "bday_watch_hit": {
+        "uz": "🚨🚨🚨 <b>MUHIM!</b> 🚨🚨🚨\n\n🎂🎂🎂 <b>{who} TUG'ILGAN KUNINI YOZDI!</b>\n\n👉👉👉 <b>{date}</b> 👈👈👈",
+        "ru": "🚨🚨🚨 <b>ВАЖНО!</b> 🚨🚨🚨\n\n🎂🎂🎂 <b>{who} — ЕСТЬ ДАТА РОЖДЕНИЯ!</b>\n\n👉👉👉 <b>{date}</b> 👈👈👈",
+        "en": "🚨🚨🚨 <b>IMPORTANT!</b> 🚨🚨🚨\n\n🎂🎂🎂 <b>{who} SHARED A BIRTHDAY!</b>\n\n👉👉👉 <b>{date}</b> 👈👈👈",
+    },
+    "bday_watch_on": {"uz": "👀 @{u} tug'ilgan kunini yozsa, sizga katta xabar yuboraman. Bekor qilish: /kuzat @{u}", "ru": "👀 Когда @{u} напишет дату рождения, пришлю вам большое сообщение. Отменить: /kuzat @{u}", "en": "👀 When @{u} writes a birth date, I'll send you a big message. Undo: /kuzat @{u}"},
+    "bday_watch_off": {"uz": "@{u} endi kuzatilmaydi.", "ru": "За @{u} больше не слежу.", "en": "No longer watching @{u}."},
+    "bday_watch_unknown": {"uz": "⚠️ @{u} bazada yo'q: unga savol bormaydi. Nikni tekshiring.", "ru": "⚠️ @{u} нет в базе: вопрос этому человеку не придёт. Проверьте ник.", "en": "⚠️ @{u} isn't in the database, so they won't get the question. Check the username."},
+    "bday_watch_help": {"uz": "Yozing: <code>/kuzat @nik</code>\nHozir: {list}", "ru": "Напишите: <code>/kuzat @ник</code>\nСейчас: {list}", "en": "Write: <code>/kuzat @username</code>\nNow: {list}"},
     "proof_m_denied": {'uz': 'Buni faqat asoschi hal qiladi.', 'ru': 'Это решает только основатель.', 'en': 'Only the founder can do this.'},
     "proof_queue": {'uz': '👑 Tekshirish kerak: {n}', 'ru': '👑 Проверить: {n}', 'en': '👑 To review: {n}'},
     "proof_card": {'uz': '📸 <b>Skrinshot #{id}</b>\n👤 {who} · <b>+{pts} ball</b>', 'ru': '📸 <b>Скриншот #{id}</b>\n👤 {who} · <b>+{pts} баллов</b>', 'en': '📸 <b>Screenshot #{id}</b>\n👤 {who} · <b>+{pts} points</b>'},

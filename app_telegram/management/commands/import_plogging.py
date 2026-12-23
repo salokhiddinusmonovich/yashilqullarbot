@@ -39,9 +39,13 @@ class Command(BaseCommand):
         parser.add_argument("--dry-run", action="store_true", help="ничего не менять, только показать")
         parser.add_argument("--refresh", nargs="+", metavar="SLUG", help="заменить фото этих постов на фото из blog_seed (тексты не трогает)")
         parser.add_argument("--undo", action="store_true", help="удалить посты, добавленные этой командой")
+        parser.add_argument("--pending", action="store_true",
+                            help="при старте сервера: дописать фото и видео в посты из blog_seed/refresh.json, если эта версия ещё не применена")
 
-    def handle(self, *args, dry_run=False, undo=False, refresh=None, **options):
+    def handle(self, *args, dry_run=False, undo=False, refresh=None, pending=False, **options):
         posts = json.loads((SEED / "posts.json").read_text(encoding="utf-8"))
+        if pending:
+            return self.pending(posts, dry_run)
         if undo:
             return self.undo(posts, dry_run)
         if refresh:
@@ -82,6 +86,45 @@ class Command(BaseCommand):
         day = datetime.combine(datetime.strptime(p["date"], "%Y-%m-%d"), time(12))
         Article.objects.filter(pk=a.pk).update(created_at=timezone.make_aware(day))
 
+    def pending(self, posts, dry_run):
+        """Автодеплой зовёт это после каждого обновления: применяет refresh.json один раз (отметка в MEDIA_ROOT)."""
+        spec = json.loads((SEED / "refresh.json").read_text(encoding="utf-8")) if (SEED / "refresh.json").exists() else {}
+        mark = Path(settings.MEDIA_ROOT) / "blog" / ".seed_refresh"
+        if not spec or (mark.exists() and mark.read_text().strip() == spec["version"]):
+            return
+        for slug in spec["slugs"]:
+            if Article.objects.filter(slug=slug).exists():
+                self.append(posts, slug, dry_run)
+        if not dry_run:
+            mark.parent.mkdir(parents=True, exist_ok=True)
+            mark.write_text(spec["version"])
+
+    def append(self, posts, slug, dry_run):
+        """Мягкое обновление: дописать в галерею фото из blog_seed, которых на сайте ещё нет, и поставить видео,
+        если его нет. Что добавили или поменяли в админке — не трогаем."""
+        from django.db.models import Max
+        p = next((p for p in posts if p["slug"] == slug), None)
+        a = Article.objects.filter(slug=slug).first()
+        if not p or not a:
+            return
+        have = {Path(n).name for n in [a.cover_image.name, *a.gallery_images.values_list("image", flat=True)] if n}
+        new = [n for n in p["photos"] if n not in have and Path(n).stem not in {Path(h).stem.split("_")[0] for h in have}]
+        add_video = bool(p.get("video")) and not a.video
+        self.stdout.write(f"{slug}: +{len(new)} фото{', видео' if add_video else ''}")
+        if dry_run:
+            return
+        order = a.gallery_images.aggregate(m=Max("order"))["m"] or 0
+        for name in new:
+            order += 1
+            with open(SEED / "photos" / name, "rb") as f:
+                img = ArticleImage(article=a, order=order)
+                img.image.save(name, File(f), save=True)
+            thumb_url(img.image)
+        if add_video:
+            with open(SEED / "videos" / p["video"], "rb") as f:
+                a.video.save(p["video"], File(f), save=False)
+            a.save(update_fields=["video"])
+
     def refresh(self, posts, slug, dry_run):
         p = next((p for p in posts if p["slug"] == slug), None)
         a = Article.objects.filter(slug=slug).first()
@@ -91,6 +134,14 @@ class Command(BaseCommand):
         have = {Path(n).name for n in old}
         gone, new = have - set(p["photos"]), [n for n in p["photos"] if n not in have]
         self.stdout.write(f"{slug}: было {len(old)}, станет {len(p['photos'])} (уходит {len(gone)}, новых {len(new)})")
+        if p.get("video") and Path(a.video.name or "").name != p["video"] and not dry_run:
+            old_video = a.video.name
+            with open(SEED / "videos" / p["video"], "rb") as f:
+                a.video.save(p["video"], File(f), save=False)
+            a.save(update_fields=["video"])
+            if old_video:
+                a.video.storage.delete(old_video)
+            self.stdout.write(f"{slug}: видео {p['video']}")
         if dry_run or not (gone or new):
             return
         cover, *rest = p["photos"]
