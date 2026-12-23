@@ -110,6 +110,33 @@ def force(user, show: bool):
     _r().hset("team:force", str(user.tg_id), f"show:{sig(user)}" if show else "hide")
 
 
+def _shown_by_robot(user, verdict) -> str | None:
+    """Как было до 23.12.2026: фото выходило на сайт само, если проверка лица прошла."""
+    s = sig(user)
+    if not verdict or verdict["sig"] != s:
+        return None
+    if verdict["v"] == "ok":
+        return user.photo.name
+    alt = verdict.get("alt")
+    return alt if alt and (Path(settings.MEDIA_ROOT) / alt).exists() else None
+
+
+def approve_current_once():
+    """Разово: тех, кто уже на сайте, считаем одобренными — дальше новое фото выходит только после основателя."""
+    r = _r()
+    if not r.set("team:approve:20261223", 1, nx=True):
+        return 0
+    ver, dec, n = verdicts(), forced(), 0
+    for u in _users(all_members() | set(roles())):
+        if dec.get(u.tg_id):
+            continue
+        p = _shown_by_robot(u, ver.get(u.tg_id))
+        if p:
+            r.hset("team:force", str(u.tg_id), f"show:{sig(u)}" if p == u.photo.name else f"alt:{p}")
+            n += 1
+    return n
+
+
 def check_registration_photo(user) -> str:
     """Проверить фото из анкеты бота: "ok" или причина."""
     from . import faces
@@ -125,12 +152,10 @@ def shown_photo(user, verdict: dict | None, decision: str | None) -> str | None:
     s = sig(user)
     if s and decision == f"show:{s}":
         return user.photo.name
-    if not verdict or verdict["sig"] != s:
-        return None                           # фото новое, ещё не проверено
-    if verdict["v"] == "ok":
-        return user.photo.name
-    alt = verdict.get("alt")
-    return alt if alt and (Path(settings.MEDIA_ROOT) / alt).exists() else None
+    if decision and decision.startswith("alt:"):      # одобрено фото из Telegram
+        alt = decision[4:]
+        return alt if (Path(settings.MEDIA_ROOT) / alt).exists() else None
+    return None                               # новое фото — только после того, как основатель его увидел (с 23.12.2026)
 
 
 # ─────────── сайт ───────────
@@ -278,5 +303,40 @@ def waiting() -> list:
         if _is_on_top(u, top) or is_service(u) or u.tg_id in HIDDEN or not v or dec.get(u.tg_id) == "hide":
             continue
         if not shown_photo(u, v, dec.get(u.tg_id)) and v["sig"] == sig(u):
-            out.append((u, v["v"]))
+            out.append((u, "" if v["v"] == "ok" else v["v"]))
     return sorted(out, key=lambda x: x[0].fullname.lower())
+
+
+# ─────────── просьба прислать фото для сайта ───────────
+
+def photo_targets() -> list:
+    """Кого просить о новом фото: человек в команде (не скрыт ролью и не скрыт основателем навсегда),
+    но на сайте его нет, потому что фото нет или оно не одобрено. [TGUser]"""
+    ver, dec, top, rl = verdicts(), forced(), _on_top(), roles()
+    out, where, wait = [], placement(), needs_role_ids()
+    for u in _users(all_members() | set(rl)):
+        if rl.get(u.tg_id) == "hide" or _is_on_top(u, top) or is_service(u) or u.tg_id in HIDDEN:
+            continue
+        if u.tg_id not in where and u.tg_id not in wait:
+            continue
+        if shown_photo(u, ver.get(u.tg_id), dec.get(u.tg_id)):
+            continue
+        out.append(u)
+    return sorted(out, key=lambda u: (u.fullname or "").lower())
+
+
+def needs_role_ids() -> set:
+    return {u.tg_id for u, _ in needs_role()}
+
+
+def mark_photo_asked(ids):
+    if ids:
+        _r().sadd("team:photo_ask", *[str(i) for i in ids])
+
+
+def photo_asked(tg_id: int) -> bool:
+    return bool(_r().sismember("team:photo_ask", str(tg_id)))
+
+
+def photo_answered(tg_id: int):
+    _r().srem("team:photo_ask", str(tg_id))
