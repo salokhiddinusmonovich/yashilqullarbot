@@ -313,11 +313,11 @@ def photo_targets() -> list:
     """Кого просить о новом фото: человек в команде (не скрыт ролью и не скрыт основателем навсегда),
     но на сайте его нет, потому что фото нет или оно не одобрено. [TGUser]"""
     ver, dec, top, rl = verdicts(), forced(), _on_top(), roles()
-    out, where, wait = [], placement(), needs_role_ids()
+    out, where = [], placement()
     for u in _users(all_members() | set(rl)):
         if rl.get(u.tg_id) == "hide" or dec.get(u.tg_id) == "hide" or _is_on_top(u, top) or is_service(u) or u.tg_id in HIDDEN:
             continue                          # кого основатель убрал сам — не беспокоим
-        if u.tg_id not in where and u.tg_id not in wait:
+        if u.tg_id not in where:              # раздел ещё не выбран — фото тут ни при чём, просить не за что
             continue
         if shown_photo(u, ver.get(u.tg_id), dec.get(u.tg_id)):
             continue
