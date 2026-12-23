@@ -235,6 +235,15 @@ async def main():
     except Exception:
         logging.getLogger(__name__).exception("proof topup")
 
+    try:                                  # разово: регион, вписанный от руки, → код из списка (app_telegram/region_fix.py)
+        from app_telegram.region_fix import fix_handwritten
+        from asgiref.sync import sync_to_async as _s2a_rf
+        n = await _s2a_rf(fix_handwritten)()
+        if n:
+            logging.getLogger(__name__).warning("region fix: %s", n)
+    except Exception:
+        logging.getLogger(__name__).exception("region fix")
+
     try:                                  # разово: кто уже на сайте — одобрен; новые фото дальше только через основателя
         from app_telegram import team_groups as _TG
         from asgiref.sync import sync_to_async as _s2a_tg
