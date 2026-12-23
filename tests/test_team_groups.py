@@ -182,5 +182,9 @@ TG.set_role(82, "brand_face"); check("Jasur Koord" in site("brand_face") and "Ja
 say(1, "/jamoa"); check(any("Aralash" in o[1] and any(b.callback_data == "tgm" for r in o[2].inline_keyboard for b in r) for o in OUT), "/jamoa показывает смешанные группы и кнопку «указать разделы»")
 solo = user(84, "Sevara Qolda", GREEN, username="sevara_q"); say(1, "/jamoa @sevara_q"); cb(1, "tgp:brand_face:84"); asyncio.run(TS.check_photos(bot, [84]))
 check("Sevara Qolda" in site("brand_face"), "вручную: /jamoa @username → раздел, даже если её нет в группах бота")
+# ── страница координаторов: скрытых нет и там ──
+TGUser.objects.filter(tg_id__in=[hid.tg_id, noz.tg_id]).update(role="coordinator", region="samarkand")
+TGUser.objects.create(fullname="Telegramsiz", role="coordinator", region="samarkand")
+reg = [m["fullname"] for g in Client().get("/team/regional-overview/").json() for m in g["members"]]
+check(hid.fullname not in reg and {"Nozanin Qahramonova", "Telegramsiz"} <= set(reg), "скрытого нет и среди координаторов регионов, остальные на месте")
 print(f"OK: {ok} проверок")
-

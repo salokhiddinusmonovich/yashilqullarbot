@@ -13,7 +13,7 @@ from .serializers import ProfileSerializer, ArticleListSerializer, ArticleDetail
 from rest_framework import viewsets
 from app_telegram.models import EcoProject, ProjectParticipation, Partner
 from app_telegram import logins
-from app_telegram.team_groups import HIDDEN_CARDS
+from app_telegram.team_groups import HIDDEN, HIDDEN_CARDS
 from .serializers import EcoProjectSerializer, RegionTeamMemberSerializer, PartnerSerializer, LeaderboardEntrySerializer
 from .authentication import CustomRefreshToken, TGUserJWTAuthentication
 
@@ -463,7 +463,7 @@ class RegionTeamView(generics.ListAPIView):
             # Founder, organizer, head_coordinator — сознательно НЕ показываются
             # на главной странице (карта регионов), хотя как роли в системе
             # они по-прежнему существуют.
-        ).annotate(role_rank=role_rank).order_by('role_rank', 'fullname')
+        ).exclude(tg_id__in=HIDDEN).annotate(role_rank=role_rank).order_by('role_rank', 'fullname')
 
 class PublicProfileView(generics.RetrieveAPIView):
     """
@@ -556,7 +556,7 @@ class RegionalTeamOverviewView(views.APIView):
             TGUser.objects.filter(
                 Q(region__in=TASHKENT_CODES, role__in=['coordinator', 'mobilograph']) |
                 (~Q(region__in=TASHKENT_CODES) & Q(role__in=['main_coordinator', 'coordinator', 'organizer', 'mobilograph']))
-            ).annotate(role_rank=role_rank).order_by('role_rank', 'fullname')
+            ).exclude(tg_id__in=HIDDEN).annotate(role_rank=role_rank).order_by('role_rank', 'fullname')
         )
 
         buckets = {}
