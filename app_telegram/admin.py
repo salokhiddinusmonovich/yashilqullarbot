@@ -516,8 +516,8 @@ ROLE_COLORS = {
 @admin.register(TGUser)
 class TGUserAdmin(admin.ModelAdmin):
     list_display = ('fullname', 'colored_role', 'region_badge', 'phone', 'balance', 'auth_provider', 'is_admin')
-    list_filter = ('region', 'role', 'auth_provider', 'is_admin')
-    search_fields = ('fullname', 'username', 'email', 'phone', 'tg_id')
+    list_filter = ('region', 'occupation', 'role', 'auth_provider', 'is_admin')
+    search_fields = ('fullname', 'username', 'email', 'phone', 'tg_id', 'district')
     list_editable = ('is_admin',)
     list_per_page = 50
     show_full_result_count = False

@@ -382,8 +382,13 @@ def filename(pp, ext="pdf") -> str:
 
 # ─────────── подписанные ссылки ───────────
 
-def sign(pid: int) -> str:
-    return hmac.new(settings.SECRET_KEY.encode(), f"cert:{pid}".encode(), hashlib.sha256).hexdigest()[:16]
+def sign(pid: int, key: str = None) -> str:
+    return hmac.new((key or settings.SECRET_KEY).encode(), f"cert:{pid}".encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def _legacy(pid: int) -> str:
+    """Подпись старым ключом: QR на уже выданных и распечатанных сертификатах должны открываться."""
+    return sign(pid, settings.LEGACY_SECRET_KEY)
 
 
 def verify(pid: int, sig: str) -> bool:
@@ -396,7 +401,7 @@ def verify_url(pid: int) -> str:
 
 
 def verify_short(pid: int, sig: str) -> bool:
-    return hmac.compare_digest(sign(pid)[:10], sig or "")
+    return any(hmac.compare_digest(s[:10], sig or "") for s in (sign(pid), _legacy(pid)))
 
 
 # ─────────── сезоны: для группировки «🍂 Kuz 2025 / ❄️ Qish 2025–26» ───────────

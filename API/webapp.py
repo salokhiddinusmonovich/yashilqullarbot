@@ -30,11 +30,11 @@ from rest_framework import status, views
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from app_telegram import birth, certificates, cv, impact, proofs, referrals, services, spots, waitlist, wrapped
+from app_telegram import birth, certificates, cv, districts, impact, proofs, referrals, services, spots, waitlist, wrapped
 from app_telegram.models import TGUser, EcoProject, ProjectParticipation
 from app_telegram.telegram import send_in_background, is_channel_member
 from app_telegram.thumbs import thumb_url
-from tgbot.i18n import LANGS, t as bot_t, region_label, role_label, rank_label
+from tgbot.i18n import LANGS, t as bot_t, occupation_label, region_label, role_label, rank_label
 from tgbot.services.lang import lang_of_sync, set_lang_sync
 from .authentication import CustomRefreshToken, TGUserJWTAuthentication
 
@@ -89,6 +89,9 @@ def _user_payload(request, user: TGUser, lang: str):
         "phone": user.phone,
         "age": user.current_age,
         "birth_date": user.birth_date,
+        "district": user.district,
+        "district_label": districts.label(user.district, lang) or None,
+        "occupation": user.occupation,
         "education_place": user.education_place,
         "experience": user.experience,
         # привязка к сайту
@@ -314,7 +317,7 @@ class MeView(_Auth):
     Ошибки: 400 {"errors": {поле: "required" | "invalid" | "taken" | "range"}}.
     Ответ — свежий bootstrap, чтобы приложение сразу обновило все экраны.
     """
-    FIELDS = ("fullname", "region", "phone", "email", "birth_date", "age", "education_place", "experience")
+    FIELDS = ("fullname", "region", "phone", "email", "birth_date", "district", "occupation", "age", "education_place", "experience")
 
     def patch(self, request):
         user, data, errors = request.user, request.data, {}
@@ -335,6 +338,19 @@ class MeView(_Auth):
                 errors["region"] = "invalid"
             else:
                 user.region = v; changed.append("region")
+        if "district" in data or "region" in changed:
+            v = clean(data["district"]) if "district" in data else user.district
+            if v and v not in districts.names(user.region):
+                if "district" in data:
+                    errors["district"] = "invalid"
+                v = None                         # сменили регион — прежний район не подходит
+            user.district = v or None; changed.append("district")
+        if "occupation" in data:
+            v = clean(data["occupation"])
+            if v and v not in TGUser.Occupation.values:
+                errors["occupation"] = "invalid"
+            else:
+                user.occupation = v or None; changed.append("occupation")
         if "phone" in data:
             v = re.sub(r"[\s\-()]", "", clean(data["phone"]) or "")
             if v and not re.fullmatch(r"\+?\d{7,15}", v):
@@ -383,6 +399,20 @@ class MeView(_Auth):
         if changed:
             user.save(update_fields=changed)
         return Response(bootstrap_data(request, user))
+
+
+class ProfileOptionsView(views.APIView):
+    """GET /webapp/profile-options/?region=jizzakh → { districts: [[значение, подпись]], occupations: [[код, подпись]] }"""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        lang = request.headers.get("Accept-Language", "uz")[:2]
+        lang = lang if lang in LANGS else "uz"
+        return Response({
+            "districts": [[n, districts.label(n, lang)] for n in districts.names(request.GET.get("region"))],
+            "occupations": [[c, occupation_label(c, lang)] for c in TGUser.Occupation.values],
+        })
 
 
 class MePhotoView(_Auth):

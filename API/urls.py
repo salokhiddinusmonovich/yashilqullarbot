@@ -4,7 +4,7 @@ from .api import (
     TelegramLoginView, LogoutView, ProfileView,
     TeamListView, TeamGroupsView, ArticleViewSet,
     CreateLoginTokenView, LoginTokenStatusView,
-    RegisterView, PasswordLoginView, GoogleLoginView,  # НОВОЕ
+    TelegramLinkView, RegisterView, PasswordLoginView, GoogleLoginView,  # НОВОЕ
 )
 from .api import EcoProjectViewSet, JoinProjectView
 
@@ -20,6 +20,7 @@ urlpatterns = [
     path('login/telegram-webapp/', webapp.WebAppLoginView.as_view(), name='webapp-login'),
     path('webapp/bootstrap/', webapp.BootstrapView.as_view(), name='webapp-bootstrap'),
     path('webapp/me/', webapp.MeView.as_view(), name='webapp-me'),
+    path('webapp/profile-options/', webapp.ProfileOptionsView.as_view(), name='webapp-profile-options'),
     path('webapp/me/photo/', webapp.MePhotoView.as_view(), name='webapp-me-photo'),
     path('webapp/me/password/', webapp.MePasswordView.as_view(), name='webapp-me-password'),
     path('webapp/events/', webapp.AllEventsView.as_view(), name='webapp-events'),
@@ -59,6 +60,7 @@ urlpatterns = [
 
     path('logout/', LogoutView.as_view(), name='logout'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('me/telegram-link/', TelegramLinkView.as_view(), name='telegram-link'),
     path('me/', ProfileView.as_view(), name='profile'),
     path('team/', TeamListView.as_view(), name='team-list'),
     path('team/groups/', TeamGroupsView.as_view(), name='team-groups'),
