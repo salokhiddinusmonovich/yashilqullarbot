@@ -1,6 +1,7 @@
 from django.db import models
 from django.utils.html import format_html
 
+from . import birth
 from .i18n import tr
 
 class TimeBasedModel(models.Model):
@@ -54,6 +55,9 @@ class TGUser(TimeBasedModel):
     )
  
     fullname = models.CharField(max_length=255, verbose_name=tr('f_fullname'))
+    # Видят только сам человек и админка (много несовершеннолетних) — в публичные ответы API не добавлять
+    birth_date = models.DateField(blank=True, null=True, verbose_name=tr('f_birth_date'))
+    # Возраст, который указали до появления birth_date. Для показа — current_age
     age = models.PositiveSmallIntegerField(blank=True, null=True, verbose_name=tr('f_age'))
  
     # ИЗМЕНЕНО: email теперь unique — это будет основной идентификатор
@@ -82,6 +86,11 @@ class TGUser(TimeBasedModel):
  
     is_tester = models.BooleanField(default=False, verbose_name=tr('f_is_tester'))
  
+    @property
+    def current_age(self):
+        """Возраст на сегодня по дате рождения; нет даты — тот, что человек указал раньше."""
+        return birth.age_on(self.birth_date) if self.birth_date else self.age
+
     @property
     def rank(self):
         if self.balance < 150:

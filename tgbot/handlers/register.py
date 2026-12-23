@@ -10,6 +10,7 @@ from asgiref.sync import sync_to_async
 from django.core.files.base import ContentFile
 from django.db import IntegrityError
 
+from app_telegram import birth
 from app_telegram.models import TGUser
 from tgbot.i18n import t, variants, region_from_text
 from ..keyboards import reply
@@ -24,7 +25,7 @@ EMAIL_REGEX = re.compile(r"^[\w\.+-]+@[\w\.-]+\.\w+$")
 
 class RegisterState(StatesGroup):
     fullname = State()
-    age = State()
+    birth_date = State()
     email = State()
     region = State()
     education = State()
@@ -41,17 +42,18 @@ async def register_handler(message: Message, state: FSMContext):
 
 async def fullname_handler(message: Message, state: FSMContext):
     await state.update_data(fullname=message.text.strip())
-    await state.set_state(RegisterState.age.state)
-    await message.answer(t("reg_ask_age"))
+    await state.set_state(RegisterState.birth_date.state)
+    await message.answer(t("reg_ask_birth"))
 
 
-# Шаг 2: возраст
-async def age_handle(message: Message, state: FSMContext):
-    age_str = message.text.strip()
-    if not age_str.isdigit() or not (5 <= int(age_str) <= 120):
-        await message.answer(t("reg_bad_age"))
+# Шаг 2: дата рождения (возраст считается от неё)
+async def birth_date_handler(message: Message, state: FSMContext):
+    born = birth.parse(message.text)
+    if not born:
+        await message.answer(t("reg_bad_birth"))
         return
-    await state.update_data(age=int(age_str))
+    # строкой: состояние анкеты лежит в Redis как JSON
+    await state.update_data(birth_date=born.isoformat())
     await state.set_state(RegisterState.email.state)
     await message.answer(t("reg_ask_email"))
 
@@ -140,7 +142,7 @@ async def phone_handler(message: Message, state: FSMContext):
     new_user = TGUser(
         tg_id=user_id,
         fullname=data.get("fullname"),
-        age=data.get("age"),
+        birth_date=birth.parse(data.get("birth_date")),
         username=message.from_user.username,
         email=data.get("email"),
         phone=message.contact.phone_number,
@@ -195,7 +197,7 @@ async def phone_expected(message: Message):
 def register_register(dp: Dispatcher):
     dp.register_message_handler(register_handler, text=variants("btn_register"), state="*")
     dp.register_message_handler(fullname_handler, state=RegisterState.fullname.state)
-    dp.register_message_handler(age_handle, state=RegisterState.age.state)
+    dp.register_message_handler(birth_date_handler, state=RegisterState.birth_date.state)
     dp.register_message_handler(email_handler, state=RegisterState.email.state)
     dp.register_message_handler(region_handler, state=RegisterState.region.state)
     dp.register_message_handler(education_handler, state=RegisterState.education.state)

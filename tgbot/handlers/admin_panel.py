@@ -334,7 +334,7 @@ async def cb_event_excel(call, state, pid):
         u = pp.user
         rows.append([
             i, u.fullname, u.phone, u.email, f"@{u.username}" if u.username else "",
-            region_label(u.region) if u.region else "", u.age, u.education_place,
+            region_label(u.region) if u.region else "", u.current_age, u.education_place,
             status_label(pp.status),
             timezone.localtime(pp.applied_at).strftime('%d.%m.%Y %H:%M') if pp.applied_at else "",
         ])
@@ -357,7 +357,7 @@ async def cb_users_excel(call, state):
         ).order_by('-created')
         return [
             [u.id, u.fullname, u.phone, u.email, f"@{u.username}" if u.username else "", u.tg_id,
-             region_label(u.region) if u.region else "", u.age, role_label(u.role), u.balance,
+             region_label(u.region) if u.region else "", u.current_age, role_label(u.role), u.balance,
              u.attended, provider_label(u.auth_provider), timezone.localtime(u.created).strftime('%d.%m.%Y')]
             for u in users.iterator(chunk_size=500)
         ]
@@ -683,7 +683,7 @@ async def _user_card(user_id):
         uname=f"@{escape(u.username)}" if u.username else "—",
         tg=u.tg_id or '—',
         region=region_label(u.region),
-        age=u.age or '—',
+        age=u.current_age or '—',
         balance=u.balance, total=total, att=attended,
         provider=provider_label(u.auth_provider),
         date=timezone.localtime(u.created).strftime('%d.%m.%Y'),

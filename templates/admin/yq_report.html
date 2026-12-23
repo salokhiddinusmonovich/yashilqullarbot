@@ -88,7 +88,7 @@
     {% for pp in parts %}
       <tr><td>{{ forloop.counter }}</td><td><a href="{% url 'admin:app_telegram_tguser_change' pp.user.id %}">{{ pp.user.fullname }}</a></td>
         <td>{{ pp.user.phone|default:"" }}</td><td>{% if pp.user.username %}@{{ pp.user.username }}{% endif %}</td><td>{{ pp.user.email|default:"" }}</td>
-        <td>{{ pp.user.age|default:"" }}</td><td>{{ pp.user.education_place|default:"" }}</td><td>{{ pp.user.get_region_display|default:"" }}</td>
+        <td>{{ pp.user.current_age|default:"" }}</td><td>{{ pp.user.education_place|default:"" }}</td><td>{{ pp.user.get_region_display|default:"" }}</td>
         <td>{{ pp.project.title }}</td><td>{{ pp.project.get_region_display }}</td><td>{{ pp.project.date|date:"d.m.Y" }}</td><td>{{ pp.user.balance }}</td></tr>
     {% endfor %}
     </tbody>
