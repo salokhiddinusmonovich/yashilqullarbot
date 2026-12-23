@@ -10,37 +10,25 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 HOME_TEXTS = {
     "uz": {
-        "pill": "Ekologik volontyorlik harakati", "title_1": "Birgalikda", "title_2": "tabiatni asraymiz",
-        "lead": "Yashil Qo'llar — yoshlarni ekologik tadbirlarga birlashtiruvchi jamoa. Botda ro'yxatdan o'ting, "
-                "tadbirga yoziling, QR-kodingizni ko'rsating va sertifikat oling.",
-        "btn_bot": "Botni ochish", "st_users": "volontyorlar", "st_events": "tadbirlar",
-        "st_checkins": "tasdiqlangan qatnashuvlar", "st_regions": "hudud",
-        "l_admin": "Admin panel", "l_admin_d": "Tadbirlar, qatnashchilar, statistika va Excel.",
-        "l_api": "API hujjatlari", "l_api_d": "Sayt va Mini App uchun REST API.",
-        "l_bot": "Telegram bot", "l_bot_d": "Ro'yxatdan o'tish, tadbirlar va shaxsiy QR-kod.",
-        "footer": "barqaror kelajak sari",
+        "slogan": "barqaror kelajak sari kichik qadamlar",
+        "lead": "Yashil Qo'llar yoshlarni ekologik tadbirlarga birlashtiradi. Botda tadbirga yoziling, "
+                "QR-kodingizni ko'rsating va sertifikat oling.",
+        "btn_bot": "Botni ochish", "btn_site": "Asosiy sayt", "team": "Jamoa uchun kirish",
+        "st_users": "volontyor", "st_events": "tadbir", "st_regions": "hudud",
     },
     "ru": {
-        "pill": "Экологическое волонтёрское движение", "title_1": "Вместе", "title_2": "бережём природу",
-        "lead": "Yashil Qo'llar — команда, которая объединяет молодёжь вокруг эко-мероприятий. Зарегистрируйтесь в боте, "
-                "запишитесь на мероприятие, покажите QR-код и получите сертификат.",
-        "btn_bot": "Открыть бота", "st_users": "волонтёров", "st_events": "мероприятий",
-        "st_checkins": "подтверждённых участий", "st_regions": "регионов",
-        "l_admin": "Админ-панель", "l_admin_d": "Мероприятия, участники, статистика и Excel.",
-        "l_api": "Документация API", "l_api_d": "REST API для сайта и Mini App.",
-        "l_bot": "Telegram-бот", "l_bot_d": "Регистрация, мероприятия и личный QR-код.",
-        "footer": "к устойчивому будущему",
+        "slogan": "маленькие шаги к устойчивому будущему",
+        "lead": "Yashil Qo'llar объединяет молодёжь вокруг экологических мероприятий. Запишитесь в боте, "
+                "покажите QR-код на месте и получите сертификат.",
+        "btn_bot": "Открыть бота", "btn_site": "Основной сайт", "team": "Вход для команды",
+        "st_users": "волонтёры", "st_events": "мероприятия", "st_regions": "регионы",
     },
     "en": {
-        "pill": "Eco volunteering movement", "title_1": "Together we", "title_2": "protect nature",
+        "slogan": "small steps toward a sustainable future",
         "lead": "Yashil Qo'llar brings young people together around eco events. Sign up in the bot, "
-                "register for an event, show your QR code and get a certificate.",
-        "btn_bot": "Open the bot", "st_users": "volunteers", "st_events": "events",
-        "st_checkins": "confirmed check-ins", "st_regions": "regions",
-        "l_admin": "Admin panel", "l_admin_d": "Events, participants, statistics and Excel.",
-        "l_api": "API docs", "l_api_d": "REST API for the website and Mini App.",
-        "l_bot": "Telegram bot", "l_bot_d": "Sign-up, events and your personal QR code.",
-        "footer": "towards a sustainable future",
+                "show your QR code on site and get a certificate.",
+        "btn_bot": "Open the bot", "btn_site": "Main website", "team": "Team sign-in",
+        "st_users": "volunteers", "st_events": "events", "st_regions": "regions",
     },
 }
 
@@ -54,7 +42,7 @@ def _home_stats():
             "users": TGUser.objects.count(),
             "events": EcoProject.objects.count(),
             "checkins": ProjectParticipation.objects.filter(status="attended").count(),
-            "regions": TGUser.objects.exclude(region__isnull=True).exclude(region="")
+            "regions": TGUser.objects.filter(region__in=TGUser.Region.values)   # у части людей регион вписан руками
                        .values("region").annotate(n=Count("id")).count(),
         }
         cache.set("yq_home_stats", stats, 300)
@@ -67,6 +55,7 @@ def home_view(request):
         lang = "ru"
     response = render(request, "home.html", {
         "lang": lang,
+        "langs": (("uz", "Oʻz"), ("ru", "Рус"), ("en", "Eng")),
         "tx": HOME_TEXTS[lang],
         "stats": _home_stats(),
         "bot_username": settings.TELEGRAM_BOT_USERNAME,

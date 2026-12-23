@@ -142,7 +142,7 @@ def community_stats():
             "volunteers": TGUser.objects.count(),
             "events": EcoProject.objects.filter(date__lt=timezone.now()).count(),
             "checkins": ProjectParticipation.objects.filter(status='attended').count(),
-            "regions": TGUser.objects.exclude(region__isnull=True).exclude(region='')
+            "regions": TGUser.objects.filter(region__in=TGUser.Region.values)   # у части людей регион вписан руками
                        .values('region').annotate(n=Count('id')).count(),
         }
         cache.set("webapp_community", data, 300)

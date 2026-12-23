@@ -53,7 +53,7 @@ check(all(c.post(x).status_code == 404 for x in urls), "адреса лайко�
 
 User.objects.create_superuser("boss", "b@b.uz", "x"); c.login(username="boss", password="x")
 html = c.get("/admin/").content.decode()
-check("app_telegram/comment/" not in html and "app_telegram/article/" in html and "<h3>Мероприятия</h3>" in html, "меню админки: разделы, без комментариев")
+check("app_telegram/comment/" not in html and "app_telegram/article/" in html and "<p>Мероприятия</p>" in html, "меню админки: разделы, без комментариев")
 check(c.get("/admin/app_telegram/comment/").status_code == 404, "страницы комментариев в админке нет")
 lst = c.get("/admin/app_telegram/article/"); frm = c.get(f"/admin/app_telegram/article/{a.id}/change/").content.decode()
 check(lst.status_code == 200 and "thumbs/400/blog/covers" in lst.content.decode() and "likes_count" not in frm and 'name="title_ru"' in frm, "блог в админке: обложки, языки, без лайков")

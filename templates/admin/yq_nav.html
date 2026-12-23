@@ -1,0 +1,32 @@
+{% load i18n yq %}
+{# Меню: слева на компьютере, выдвижное на телефоне. Данные — app_telegram/admin_nav.py #}
+<aside class="side" id="side">
+  <div class="side-in">
+    <a class="side-brand" href="{% url 'admin:index' %}">
+      <img src="{{ yq_season_logo }}" alt="" width="60" height="60">
+      {% include "admin/yq_wordmark.html" with wm_id="wm-side" %}
+    </a>
+    <button type="button" class="side-x" data-menu aria-label="{% yq 'nav_close' %}"><svg class="ic"><use href="#i-close"/></svg></button>
+    <nav aria-label="{% yq 'nav_menu' %}">
+      {% include "admin/yq_nav_row.html" with r=yq_nav.home %}
+      {% for g in yq_nav.groups %}
+        <p>{{ g.title }}</p>
+        {% for r in g.rows %}{% include "admin/yq_nav_row.html" %}{% endfor %}
+      {% endfor %}
+      {% if yq_nav.service %}<details{% if yq_nav.service_open %} open{% endif %}><summary>{% yq "grp_service" %}</summary>
+        {% for r in yq_nav.service %}{% include "admin/yq_nav_row.html" %}{% endfor %}</details>{% endif %}
+    </nav>
+    <div class="side-me">
+      <b>{% firstof user.get_short_name user.get_username %}</b>
+      <div><a href="https://www.yashilqollar.uz" target="_blank" rel="noopener">{% yq "nav_site" %}</a>
+        {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">{% yq "nav_password" %}</a>{% endif %}
+        <form id="logout-form" method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit">{% translate 'Log out' %}</button></form></div>
+    </div>
+  </div>
+  {% if yq_season == "winter" %}<canvas class="side-wood" data-wood="side" aria-hidden="true"></canvas>{% endif %}
+</aside>
+<div class="veil" data-menu></div>
+<nav class="tabs" aria-label="{% yq 'nav_menu' %}">
+  {% for r in yq_nav.tabs %}<a href="{{ r.url }}"{% if r.on %} aria-current="page"{% endif %}><svg class="ic"><use href="#i-{{ r.icon }}"/></svg>{% if r.n %}<i>{{ r.n }}</i>{% endif %}<span>{{ r.title }}</span></a>{% endfor %}
+  <button type="button" data-menu><svg class="ic"><use href="#i-menu"/></svg><span>{% yq "nav_menu" %}</span></button>
+</nav>

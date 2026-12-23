@@ -1,19 +1,5 @@
 {% extends "admin/base_site.html" %}
 {% load yq %}
-{% block extrastyle %}{{ block.super }}
-<style>
-  .ai { max-width: 1100px; }
-  .ai h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 650; }
-  .ai > p { margin: 0 0 16px; color: var(--body-quiet-color); }
-  .ai-box { padding: 16px; border-radius: 16px; background: var(--yq-card); border: 1px solid var(--hairline-color); margin-bottom: 16px; }
-  .ai-box h3 { margin: 0 0 8px; font-size: .95rem; }
-  .ai textarea { width: 100%; box-sizing: border-box; min-height: 220px; padding: 12px; border-radius: 12px; border: 1px solid var(--hairline-color); background: var(--body-bg); color: var(--body-fg); font: inherit; }
-  .ai pre { white-space: pre-wrap; font-size: .8rem; max-height: 420px; overflow: auto; margin: 0; }
-  .ai button { margin-top: 10px; padding: 10px 18px; border-radius: 999px; border: 0; font-weight: 600; cursor: pointer; background: var(--primary); color: #fff; }
-  .ai .hint { font-size: .8rem; color: var(--body-quiet-color); margin: 6px 0 0; }
-  .ai .off { color: var(--error-fg); font-weight: 600; }
-</style>
-{% endblock %}
 {% block content_title %}{% endblock %}
 {% block content %}
 <div class="ai">

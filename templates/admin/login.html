@@ -1,0 +1,32 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static yq %}
+{% block bodyclass %}{{ block.super }} login{% endblock %}
+{% block extrahead %}<script src="{% static 'yq-admin/shapes.js' %}" defer></script>{{ block.super }}{% if yq_season != "winter" %}<script src="{% static 'yq-admin/scene.js' %}" defer></script>{% endif %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}
+<div class="gate">
+  <div class="gate-art">
+    {% if yq_season == "winter" %}<canvas data-wood="wide" aria-hidden="true"></canvas>{% endif %}
+    {% include "admin/yq_palm.html" %}
+    {% if yq_season == "winter" %}<canvas class="drift" data-drift aria-hidden="true"></canvas>{% endif %}
+  </div>
+  <div class="gate-form">
+    <div class="gate-top">{% include "admin/yq_lang.html" %}<button type="button" class="mode" data-mode aria-label="{% yq 'nav_theme' %}"><svg class="ic sun"><use href="#i-sun"/></svg><svg class="ic moon"><use href="#i-moon"/></svg></button></div>
+    <div class="gate-brand">{% include "admin/yq_wordmark.html" with wm_id="wm-gate" %}<p>{% yq "login_slogan" %}</p></div>
+    <h1>{% yq "login_title" %}</h1>
+    {% if form.errors and not form.non_field_errors %}<p class="errornote">{% blocktranslate count counter=form.errors.items|length %}Please correct the error below.{% plural %}Please correct the errors below.{% endblocktranslate %}</p>{% endif %}
+    {% for error in form.non_field_errors %}<p class="errornote">{{ error }}</p>{% endfor %}
+    {% if user.is_authenticated %}<p class="errornote">{% blocktranslate trimmed %}
+    You are authenticated as {{ username }}, but are not authorized to
+    access this page. Would you like to login to a different account?
+{% endblocktranslate %}</p>{% endif %}
+    <form action="{{ app_path }}" method="post" id="login-form">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      {{ form.username.errors }}{{ form.username.label_tag }}{{ form.username }}
+      {{ form.password.errors }}{{ form.password.label_tag }}{{ form.password }}
+      <button type="submit" class="btn">{% translate 'Log in' %}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

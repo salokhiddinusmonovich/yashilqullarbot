@@ -1,29 +1,13 @@
 {% extends "admin/base_site.html" %}
 {% load yq %}
-{% block extrastyle %}{{ block.super }}
-<style>
-  .pf { max-width: 1320px; }
-  .pf h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 650; letter-spacing: -.02em; }
-  .pf > p { margin: 0 0 14px; color: var(--body-quiet-color); max-width: 860px; }
-  .pf-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .pf-tab { padding: 8px 13px; border-radius: 12px; border: 1px solid var(--hairline-color); background: var(--darkened-bg); font-weight: 600; color: var(--body-loud-color) !important; text-decoration: none !important; }
-  .pf-tab.on { background: var(--primary); color: #fff !important; border-color: transparent; }
-  .pf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
-  .pf-card { display: grid; gap: 8px; align-content: start; padding: 12px; border-radius: 16px; background: var(--yq-card); border: 1px solid var(--hairline-color); font-size: .88rem; overflow-wrap: anywhere; }
-  .pf-card img { width: 100%; height: 320px; object-fit: contain; border-radius: 10px; background: var(--body-bg); display: block; }
-  .pf-muted { color: var(--body-quiet-color); }
-  .pf-warn { color: #b45309; font-weight: 600; }
-  .pf-empty { padding: 40px; text-align: center; color: var(--body-quiet-color); }
-</style>
-{% endblock %}
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">⌂</a> › {% yq "proofs_title" %}</div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% yq "nav_home" %}</a> › {% yq "proofs_title" %}</div>{% endblock %}
 {% block content_title %}{% endblock %}
 {% block content %}
 <div class="pf">
   <h1>{% yq "proofs_title" %}</h1>
   <p>{% yq "proofs_sub" %}</p>
   <div class="pf-bar">
-    {% for key, label, n in tabs %}<a class="pf-tab {% if st == key %}on{% endif %}" href="?st={{ key }}">{{ label }} <small>{{ n }}</small></a>{% endfor %}
+    {% for key, label, n in tabs %}<a class="pf-tab {% if st == key %}on{% endif %}" href="?st={{ key }}">{{ label|noemoji }} <small>{{ n }}</small></a>{% endfor %}
   </div>
   <div class="pf-list">
     {% for r in rows %}
