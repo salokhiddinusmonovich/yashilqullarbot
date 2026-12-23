@@ -49,6 +49,7 @@ async def _nop(self, *a, **k): return True
 Bot.send_message = fake_send; Bot.download_file_by_id = fake_dl; Bot.answer_callback_query = _nop
 from django.conf import settings; settings.MEDIA_ROOT = __import__("tempfile").mkdtemp()
 bot = Bot(token="123456:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw", parse_mode="HTML")
+bot["config"] = type("Cfg", (), {"tg_bot": type("TB", (), {"admin_ids": []})})   # в бою config есть всегда; инструкция проверяет по нему админов
 dp = Dispatcher(bot, storage=MemoryStorage()); R.register_register(dp)
 from tgbot.i18n import OCCUPATIONS, TEXTS, region_label, t, variants
 def _run(uid, **update):

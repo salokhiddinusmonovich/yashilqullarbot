@@ -581,69 +581,6 @@ TEXTS = {
         "en": "✅ Registration complete!",
     },
 
-    # ── инструкция ──
-    "guide_volunteer": {
-        "uz": "📖 <b>Botdan qanday foydalaniladi?</b>\n\n"
-              "Tadbirda qatnashish va sertifikat olish uchun 3 qadam:\n\n"
-              "1️⃣ <b>🌱 Tadbirlar → 📅 Kelgusi tadbirlar</b> — tadbirni tanlang va "
-              "<b>«✅ Ro'yxatdan o'tish»</b> tugmasini bosing.\n"
-              "❗ Botda ro'yxatdan o'tish — bu tadbirga yozilish degani EMAS. "
-              "Har bir tadbirga alohida yozilish kerak!\n\n"
-              "2️⃣ Tadbir kuni <b>🌿 Mening QR-kodim</b> ni oching va koordinatorga ko'rsating.\n\n"
-              "3️⃣ Koordinator skaner qilgach, sizga <b>+10 ball</b> tushadi va kelganingiz tasdiqlanadi. ✅\n\n"
-              "🎓 <b>Sertifikat</b> tadbirdan keyingi kuni ertalab botga o'zi keladi (PDF). Barchasi — /sertifikat yoki ilovada Profil → «Sertifikatlarim».\n"
-              "❗ Faqat QR-kodi skaner qilinganlar sertifikat oladi.\n\n"
-              "👤 <b>Mening profilim</b> — ism, rasm, hudud, balans.\n"
-              "📍 Tadbirlar hududingiz bo'yicha ko'rsatiladi — hududingiz to'g'ri ekanini tekshiring.\n"
-              "🌐 Tilni <b>«🌐 Til · Язык · Language»</b> tugmasi orqali o'zgartirish mumkin.",
-        "ru": "📖 <b>Как пользоваться ботом?</b>\n\n"
-              "Чтобы участвовать в мероприятии и получить сертификат — 3 шага:\n\n"
-              "1️⃣ <b>🌱 Мероприятия → 📅 Предстоящие</b> — выберите мероприятие и нажмите "
-              "<b>«✅ Записаться»</b>.\n"
-              "❗ Регистрация в боте — это НЕ запись на мероприятие. "
-              "На каждое мероприятие нужно записываться отдельно!\n\n"
-              "2️⃣ В день мероприятия откройте <b>🌿 Мой QR-код</b> и покажите координатору.\n\n"
-              "3️⃣ После сканирования вам начислят <b>+10 баллов</b>, и участие будет подтверждено. ✅\n\n"
-              "🎓 <b>Сертификат</b> приходит в бот сам на следующее утро после мероприятия (PDF). Все — /sertifikat или в приложении Профиль → «Мои сертификаты».\n"
-              "❗ Сертификат получают только те, чей QR-код отсканирован.\n\n"
-              "👤 <b>Мой профиль</b> — имя, фото, регион, баланс.\n"
-              "📍 Мероприятия показываются по вашему региону — проверьте, что он указан верно.\n"
-              "🌐 Язык можно сменить кнопкой <b>«🌐 Til · Язык · Language»</b>.",
-        "en": "📖 <b>How does the bot work?</b>\n\n"
-              "3 steps to join an event and get a certificate:\n\n"
-              "1️⃣ <b>🌱 Events → 📅 Upcoming events</b> — pick an event and tap "
-              "<b>«✅ Register»</b>.\n"
-              "❗ Signing up in the bot is NOT the same as registering for an event. "
-              "You must register for each event separately!\n\n"
-              "2️⃣ On the event day open <b>🌿 My QR code</b> and show it to the coordinator.\n\n"
-              "3️⃣ Once scanned, you get <b>+10 points</b> and your attendance is confirmed. ✅\n\n"
-              "🎓 Your <b>certificate</b> arrives in the bot automatically the morning after the event (PDF). All of them — /sertifikat or in the app Profile → «My certificates».\n"
-              "❗ Only people whose QR code was scanned get a certificate.\n\n"
-              "👤 <b>My profile</b> — name, photo, region, balance.\n"
-              "📍 Events are shown by your region — make sure it's correct.\n"
-              "🌐 Change the language with the <b>«🌐 Til · Язык · Language»</b> button.",
-    },
-    "guide_coordinator": {
-        "uz": "\n\n🧑‍💼 <b>Koordinatorlar uchun:</b>\n"
-              "• Volontyorning QR-kodini telefon kamerasi bilan skaner qiling — havola botni "
-              "ochadi va kelgani avtomatik tasdiqlanadi.\n"
-              "• Agar volontyor tadbirga yozilmagan bo'lsa — bot uni <b>o'zi qo'shadi</b> "
-              "va kelgan deb belgilaydi. Saytga kirish shart emas.\n"
-              "• Qatnashchilar ro'yxati va Excel — /admin (faqat adminlar uchun).",
-        "ru": "\n\n🧑‍💼 <b>Для координаторов:</b>\n"
-              "• Отсканируйте QR-код волонтёра камерой телефона — ссылка откроет бота, "
-              "и участие подтвердится автоматически.\n"
-              "• Если волонтёр не записался на мероприятие — бот <b>сам добавит</b> его "
-              "и отметит пришедшим. Заходить на сайт не нужно.\n"
-              "• Списки участников и Excel — /admin (только для админов).",
-        "en": "\n\n🧑‍💼 <b>For coordinators:</b>\n"
-              "• Scan the volunteer's QR code with your phone camera — the link opens the bot "
-              "and attendance is confirmed automatically.\n"
-              "• If the volunteer didn't register for the event, the bot <b>adds them itself</b> "
-              "and marks them as attended. No need to open the website.\n"
-              "• Participant lists and Excel — /admin (admins only).",
-    },
-
     # ── о нас / контакты / магазин ──
     "about_text": {
         "uz": "🌿 <b>Yashil Qo'llar</b> — barqaror kelajak sari!\n\n"
