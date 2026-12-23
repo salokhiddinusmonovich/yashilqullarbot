@@ -44,6 +44,13 @@ def _registered(tg: int) -> bool:
     return TGUser.objects.filter(tg_id=tg).exists()
 
 
+@sync_to_async
+def _can_scan(tg: int) -> bool:
+    from app_telegram.models import TGUser
+    from app_telegram.services import is_staff
+    return is_staff(TGUser.objects.filter(tg_id=tg).first())
+
+
 async def on_message(message: types.Message, state: FSMContext):
     from .proofs import photo_input
     await state.finish()
@@ -63,6 +70,10 @@ async def on_message(message: types.Message, state: FSMContext):
         from .link_account import ask_site_link
         await ask_site_link(message, args[len("link_"):])
         return
+    if args and args.startswith("qr_") and await _can_scan(message.from_user.id):   # координатор отсканировал QR волонтёра
+        from .start import user_start
+        await user_start(message, state)
+        return
     is_image = bool(message.photo) or bool(message.document and (message.document.mime_type or "").startswith("image/"))
     if not is_image:
         await message.answer(TEXT["ask"][lang], reply_markup=types.ReplyKeyboardRemove())
@@ -78,9 +89,10 @@ async def on_callback(call: types.CallbackQuery):
 
 
 def register_shot_only(dp: Dispatcher):
-    """Регистрировать ПЕРВЫМ среди личных хендлеров: перехватывает всё в личке, кроме модераторов."""
+    """qa: / csp: — выбор мероприятия после скана QR; права (is_admin) проверяют сами обработчики.
+    Регистрировать ПЕРВЫМ среди личных хендлеров: перехватывает всё в личке, кроме модераторов."""
     if not ON:
         return
     dp.register_message_handler(on_message, _for_people, chat_type=types.ChatType.PRIVATE, content_types=types.ContentTypes.ANY, state="*")
     dp.register_callback_query_handler(on_callback, _for_people, lambda c: c.message is not None and c.message.chat.type == "private"
-                                       and not (c.data or "").startswith(("login:", "tglink:")), state="*")
+                                       and not (c.data or "").startswith(("login:", "tglink:", "qa:", "csp:")), state="*")

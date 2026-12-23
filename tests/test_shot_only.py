@@ -108,4 +108,23 @@ pz = PF.create(zb, __import__("io").BytesIO(b"").getvalue() or open(__file__, "r
 PF._r().hset(f"proof:{pz['id']}", mapping={"status": "approved", "points": 5}); TGUser.objects.filter(id=zb.id).update(balance=5)
 PF.topup_once_20261223(); PF.topup_once_20261223(); zb.refresh_from_db()
 check(zb.balance == 30 and PF.get(pz["id"])["points"] == 30 and vol.balance == 30, "@zenbaxa доплачено 25 ровно один раз, другим — нет")
+# ── координаторы отмечают пришедших и в этом режиме ──
+from django.utils import timezone
+from app_telegram.models import EcoProject, ProjectParticipation
+ev = EcoProject.objects.create(title="Plogging", region="jizzakh", date=timezone.now(), is_active=True, max_participants=50)
+TGUser.objects.create(tg_id=800, fullname="Koord", role="coordinator", region="jizzakh")
+came = lambda: ProjectParticipation.objects.filter(user=vol, project=ev, status="attended").count()
+feed(701, "/start qr_700"); check(came() == 0 and "скриншот" in OUT[0][1], "волонтёр чужой QR не отметит, видит просьбу о скриншоте")
+before = TGUser.objects.get(id=vol.id).balance
+feed(800, "/start qr_700"); check(came() == 1 and TGUser.objects.get(id=vol.id).balance == before + 10, "координатор отсканировал QR → пришёл, +10")
+feed(800, "/start qr_700"); check(TGUser.objects.get(id=vol.id).balance == before + 10, "второй скан баллы не повторяет")
+feed(800, "/start"); check("скриншот" in OUT[0][1], "остальное у координатора как было")
+def tap(uid, data):
+    OUT.clear(); Dispatcher.set_current(dp); Bot.set_current(bot)
+    asyncio.run(dp.process_update(types.Update(**{"update_id": 5, "callback_query": {"id": "5", "chat_instance": "1", "data": data,
+        "from": {"id": uid, "is_bot": False, "first_name": "A"}, "message": {"message_id": 6, "date": 0, "chat": {"id": uid, "type": "private"}}}})))
+TGUser.objects.create(tg_id=801, fullname="Admin", is_admin=True); TGUser.objects.create(tg_id=802, fullname="V2", region="jizzakh")
+came2 = lambda: ProjectParticipation.objects.filter(user__tg_id=802, status="attended").count()
+tap(701, f"qa:802:{ev.id}"); check(came2() == 0, "кнопка выбора мероприятия волонтёру прав не даёт")
+feed(801, "/start qr_802"); tap(801, f"qa:802:{ev.id}"); check(came2() == 1, "админ: скан → выбрал мероприятие → отмечен")
 print(f"OK: {ok} проверок")
