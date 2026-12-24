@@ -4,9 +4,9 @@
 Фон — готовый файл tgbot/assets/cards/<сцена>-<сезон>.webp (собраны из деталей сайта, см. _generate/README.md),
 слова и числа поверх него пишет Pillow. Сезон меняется сам: новый год (20.12–10.01), зима, весна, лето, осень.
 
-    await cards.send(message, "shot", caption, lang=lang, pts=30)      # картинка с подписью
+    await cards.send(message, "invite", caption, lang=lang, bonus=10)      # картинка с подписью
 Не получилось нарисовать или отправить картинку — уходит обычный текст: человек без ответа не остаётся.
-Общие картинки загружаются в Telegram один раз (photo_cache), личные (профиль, баллы) рисуются каждый раз.
+Общие картинки загружаются в Telegram один раз (photo_cache), личные (профиль) рисуются каждый раз.
 """
 import asyncio
 import hashlib
@@ -35,13 +35,6 @@ LEVELS = (0, 150, 300)         # как tgbot/i18n.py rank_label
 SLOGAN = {"uz": "barqaror kelajak sari\nkichik qadamlar", "ru": "маленькие шаги\nк устойчивому будущему",
           "en": "small steps toward\na sustainable future"}
 WORDS = {
-    "for_story": {"uz": "storis uchun", "ru": "за сторис", "en": "for a story"},
-    "steps": {"uz": ("Storisda biz haqimizda ayting", "Skrinshotni botga yuboring", "Tekshiramiz va ball beramiz"),
-              "ru": ("Расскажите о нас в сторис", "Пришлите скриншот боту", "Проверим и начислим баллы"),
-              "en": ("Post a story about us", "Send the screenshot here", "We check it and add points")},
-    "approved": {"uz": "Skrinshot tasdiqlandi", "ru": "Скриншот одобрен", "en": "Screenshot approved"},
-    "balance": {"uz": "Balans: {n}", "ru": "Баланс: {n}", "en": "Balance: {n}"},
-    "held": {"uz": "Ro'yxatdan o'tganingizda\nhisobingizga tushadi", "ru": "Придут на счёт,\nкогда зарегистрируетесь", "en": "You'll get them\nwhen you sign up"},
     "invite": {"uz": "Do'stingizni olib keling", "ru": "Приведите друга", "en": "Bring a friend"},
     "invite_sub": {"uz": "do'stingiz birinchi marta\ntadbirga kelganda", "ru": "когда друг впервые придёт\nна мероприятие", "en": "when they come\nto their first event"},
     "events": {"uz": "Tadbirlar", "ru": "Мероприятия", "en": "Events"},
@@ -122,28 +115,6 @@ def _out(img) -> BytesIO:
 def hello(lang, when=None):
     img, d = _canvas("hello", when)
     _text(d, (84, 610), SLOGAN[lang], 46, TEAL, width=600)
-    return _out(img)
-
-
-def shot(lang, pts, when=None):
-    img, d = _canvas("shot", when)
-    _text(d, (70, 330), f"+{pts}", 250, LEAF, 800)
-    _text(d, (80, 412), f"{points_word(pts, lang)} {WORDS['for_story'][lang]}", 56, INK, width=620)
-    for i, step in enumerate(WORDS["steps"][lang]):
-        y = 530 + i * 84
-        d.ellipse((80, y - 30, 132, y + 22), fill=LEAF)
-        d.text((106, y - 4), str(i + 1), font=_font(30), fill="#ffffff", anchor="mm")
-        _text(d, (154, y + 8), step, 40, INK, 500, width=590)
-    return _out(img)
-
-
-def points(lang, pts, balance=None, when=None):
-    """balance=None — человек ещё не зарегистрирован, баллы его ждут."""
-    img, d = _canvas("points", when)
-    _text(d, (80, 215), WORDS["approved"][lang], 44, CREAM, width=640)
-    _text(d, (68, 480), f"+{pts}", 290, LIME, 800, width=680)
-    _text(d, (80, 570), points_word(pts, lang), 68, CREAM)
-    _text(d, (80, 665), WORDS["held"][lang] if balance is None else WORDS["balance"][lang].format(n=balance), 40, SOFT, 500, width=560)
     return _out(img)
 
 
@@ -238,8 +209,8 @@ def qr(lang, link, name="", when=None):
     return _out(img)
 
 
-SCENES = {f.__name__: f for f in (hello, shot, points, invite, events, about, profile, qr)}
-PERSONAL = {"points", "profile"}                             # меняются с каждым баллом — file_id не запоминаем
+SCENES = {f.__name__: f for f in (hello, invite, events, about, profile, qr)}
+PERSONAL = {"profile"}                             # меняются с каждым баллом — file_id не запоминаем
 
 
 # ─────────────────────────── отправка ───────────────────────────

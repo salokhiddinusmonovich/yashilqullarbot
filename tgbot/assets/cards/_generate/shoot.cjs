@@ -1,7 +1,7 @@
 // node shoot.cjs <куда> [сцена,сцена] [сезон,сезон] — сайт должен быть запущен: npx vite --port 5199
 const { chromium } = require("playwright");
 const out = process.argv[2], pick = (i, all) => (process.argv[i] ? process.argv[i].split(",") : all);
-const scenes = pick(3, ["hello", "shot", "points", "invite", "events", "about", "profile", "qr"]);
+const scenes = pick(3, ["hello", "invite", "events", "about", "profile", "qr"]);
 const days = { newyear: "2026-12-25", winter: "2027-01-20", spring: "2027-04-10", summer: "2027-07-10", autumn: "2027-10-10" };
 (async () => {
   const b = await chromium.launch();

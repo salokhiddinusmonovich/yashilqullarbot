@@ -11,11 +11,11 @@ class AppTelegramConfig(AppConfig):
         import app_telegram.translation  # noqa
         # ⏳ лист ожидания: место освободилось → записываем первого из очереди
         from django.db.models.signals import post_delete, post_save
-        from . import proofs, waitlist
+        from . import held_points, waitlist
         from .models import ProjectParticipation, EcoProject, TGUser
         post_delete.connect(waitlist.on_participation_deleted, sender=ProjectParticipation, dispatch_uid="wait_del")
         post_save.connect(waitlist.on_participation_saved, sender=ProjectParticipation, dispatch_uid="wait_save")
         post_save.connect(waitlist.on_project_saved, sender=EcoProject, dispatch_uid="wait_proj")
-        # 📸 скриншоты, присланные до регистрации: баллы ждали человека
-        post_save.connect(proofs.on_user_saved, sender=TGUser, dispatch_uid="proof_claim")
+        # 🎁 баллы, заработанные до регистрации, ждали человека
+        post_save.connect(held_points.on_user_saved, sender=TGUser, dispatch_uid="held_points")
         

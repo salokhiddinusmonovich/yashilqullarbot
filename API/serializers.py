@@ -22,7 +22,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             'birth_date', 'district', 'occupation', 'age', 'email', 'phone', 'education_place', 'experience', 'role'
         ]
         # Запрещаем юзеру самому себе накручивать баланс, ранг и роль через PATCH (роль Founder одобряет баллы);
-        # username берём только из Telegram: по нему даётся право одобрять (PROOF_MODERATORS)
+        # username берём только из Telegram: вписанный руками мог бы оказаться чужим
         read_only_fields = ['tg_id', 'username', 'balance', 'rank', 'projects_count', 'role']
 
     def validate_birth_date(self, value):

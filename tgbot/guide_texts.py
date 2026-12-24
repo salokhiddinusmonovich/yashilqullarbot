@@ -2,7 +2,7 @@
 ❓ Тексты инструкции бота. Кто какой раздел видит — tgbot/handlers/help.py.
 
 Названия кнопок не пишем руками: {btn_events}, {adm_btn_find} и т.п. — это ключи из tgbot/i18n.py,
-поэтому после переименования кнопки инструкция не врёт. Числа ({shot_pts}, {friend_pts}…) — из help.py.
+поэтому после переименования кнопки инструкция не врёт. Числа ({event_pts}, {friend_pts}…) — из help.py.
 Команды, которые сразу что-то рассылают, — только в <code>: иначе их можно отправить случайным касанием.
 Добавил в бот функцию — допиши её сюда.
 """
@@ -12,7 +12,6 @@ BUTTONS = {
     "events": {"uz": "🌱 Tadbirlar", "ru": "🌱 Мероприятия", "en": "🌱 Events"},
     "points": {"uz": "⭐ Ballar", "ru": "⭐ Баллы", "en": "⭐ Points"},
     "me": {"uz": "👤 Profil va sertifikat", "ru": "👤 Профиль и сертификаты", "en": "👤 Profile, certificates"},
-    "shots": {"uz": "📸 Skrinshotlar", "ru": "📸 Скриншоты", "en": "📸 Screenshots"},
     "staff": {"uz": "🧑‍💼 Tadbir kuni", "ru": "🧑‍💼 День мероприятия", "en": "🧑‍💼 Event day"},
     "panel": {"uz": "🛠 Admin panel", "ru": "🛠 Админ-панель", "en": "🛠 Admin panel"},
     "mark": {"uz": "👑 QRsiz belgilash", "ru": "👑 Отметить без QR", "en": "👑 Mark without QR"},
@@ -46,11 +45,6 @@ HOME = {
         "ru": "📖 <b>Инструкция</b>\n\nЗдесь только те функции, которые доступны вам. Выберите раздел 👇",
         "en": "📖 <b>Guide</b>\n\nOnly the features available to you are shown. Pick a section 👇",
     },
-    "shot_only": {
-        "uz": "\n\n⚠️ Hozir menyu faqat skrinshot moderatorlarida ishlaydi. Qolganlardan, koordinatorlardan ham, bot faqat storis skrinshotini so'raydi.",
-        "ru": "\n\n⚠️ Сейчас меню работает только у модераторов скриншотов. У остальных, включая координаторов, бот просит только скриншот сторис.",
-        "en": "\n\n⚠️ The menu currently works only for screenshot moderators. Everyone else, coordinators included, is only asked for a story screenshot.",
-    },
 }
 
 SECTIONS = {
@@ -77,21 +71,18 @@ SECTIONS = {
     "points": {
         "uz": "⭐ <b>Ball qanday yig'iladi</b>\n\n"
               "<b>+{event_pts}</b> tadbirga kelganingiz uchun\n"
-              "<b>+{shot_pts}</b> storis skrinshoti uchun: rasmni shu chatga yuboring, tekshirilgach ball tushadi\n"
               "<b>+{friend_pts}</b> do'stingiz uchun: /invite havolasini yuboring, u birinchi marta tadbirga kelganda ball tushadi\n"
               "<b>+{spot_pts}</b> iflos joy uchun: /iflos, rasm va joylashuv. Tozalansa yana <b>+{clean_pts}</b>\n"
               "<b>+{bday_pts}</b> tug'ilgan kuningizda\n\n"
               "Balans: {btn_profile} → {btn_view_profile}",
         "ru": "⭐ <b>За что дают баллы</b>\n\n"
               "<b>+{event_pts}</b> за приход на мероприятие\n"
-              "<b>+{shot_pts}</b> за скриншот сторис: пришлите картинку в этот чат, баллы придут после проверки\n"
               "<b>+{friend_pts}</b> за друга: отправьте ему ссылку из /invite, баллы придут, когда он впервые будет на мероприятии\n"
               "<b>+{spot_pts}</b> за грязное место: /iflos, фото и геолокация. Когда его уберут, ещё <b>+{clean_pts}</b>\n"
               "<b>+{bday_pts}</b> в день рождения\n\n"
               "Баланс: {btn_profile} → {btn_view_profile}",
         "en": "⭐ <b>How to earn points</b>\n\n"
               "<b>+{event_pts}</b> for coming to an event\n"
-              "<b>+{shot_pts}</b> for a story screenshot: send the picture to this chat, points arrive after review\n"
               "<b>+{friend_pts}</b> for a friend: send them your /invite link, points arrive when they first attend an event\n"
               "<b>+{spot_pts}</b> for a dirty spot: /iflos, photo and location. Once it's cleaned, <b>+{clean_pts}</b> more\n"
               "<b>+{bday_pts}</b> on your birthday\n\n"
@@ -125,41 +116,6 @@ SECTIONS = {
               "/app: open the app\n"
               "/lang: change the language\n"
               "/ask: ask a question",
-    },
-    "shots": {
-        "uz": "📸 <b>Skrinshotlarni tekshirish</b>\n\n"
-              "Volontyor rasm yuborsa, sizga ikki tugmali kartochka keladi:\n"
-              "✅ tasdiqlash: unga <b>+{shot_pts} ball</b> tushadi\n"
-              "❌ rad etish: ball berilmaydi\n"
-              "Ikkala holatda ham bot unga o'zi yozadi.\n\n"
-              "Birinchi bosgan moderatorning qarori qoladi. Adashib tasdiqlasangiz: kartochkadagi «↩️ qaytarib olish».\n"
-              "🔁 TAKROR: shu odam o'xshashini yuborgan. Ball berish uchun ikkinchi marta bosish kerak.\n"
-              "Odam ro'yxatdan o'tmagan bo'lsa, ball uni kutib turadi.\n\n"
-              "/skrinshot: tekshirilmaganlarni ko'rsatish, 10 tadan\n"
-              "Admin-panelda ham bor: «Skrinshotlar» sahifasi, odamlar bo'yicha\n\n"
-              "O'zingiz yuborgan rasm ham skrinshot hisoblanadi, uni boshqa moderator tasdiqlaydi.",
-        "ru": "📸 <b>Проверка скриншотов</b>\n\n"
-              "Волонтёр присылает картинку, вам приходит карточка с кнопками:\n"
-              "✅ одобрить: человек получает <b>+{shot_pts} баллов</b>\n"
-              "❌ отклонить: баллов нет\n"
-              "В обоих случаях бот сам ему напишет.\n\n"
-              "Засчитывается решение того, кто нажал первым. Одобрили по ошибке: «↩️ Забрать» под карточкой.\n"
-              "🔁 ПОВТОР: этот человек уже присылал похожий. Чтобы дать баллы, нужно нажать второй раз.\n"
-              "Если человек не зарегистрирован, баллы ждут его регистрации.\n\n"
-              "/skrinshot: показать непроверенные, по 10 штук\n"
-              "То же есть в админке: страница «Скриншоты», там они собраны по людям\n\n"
-              "Ваша собственная картинка тоже считается скриншотом, её одобряет другой модератор.",
-        "en": "📸 <b>Reviewing screenshots</b>\n\n"
-              "When a volunteer sends a picture, you get a card with buttons:\n"
-              "✅ approve: they get <b>+{shot_pts} points</b>\n"
-              "❌ reject: no points\n"
-              "Either way the bot messages them itself.\n\n"
-              "The first moderator to tap decides. Approved by mistake: “↩️ Take back” under the card.\n"
-              "🔁 REPEAT: this person already sent a similar one. Giving points takes a second tap.\n"
-              "If the person isn't registered, the points wait for them.\n\n"
-              "/skrinshot: show unreviewed ones, 10 at a time\n"
-              "Also in the admin: the “Screenshots” page, grouped by person\n\n"
-              "A picture you send yourself also counts as a screenshot; another moderator approves it.",
     },
     "staff": {
         "uz": "🧑‍💼 <b>Tadbir kuni</b>\n\n"

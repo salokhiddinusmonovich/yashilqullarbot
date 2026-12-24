@@ -1,5 +1,5 @@
 """
-Меню админки (templates/admin/yq_nav.html): разделы, свои страницы (скриншоты, отчёт, сертификаты…) и счётчики «ждёт проверки».
+Меню админки (templates/admin/yq_nav.html): разделы, свои страницы (места, отчёт, сертификаты…) и счётчики «ждёт проверки».
 Показываем только то, на что у человека есть права: модели берём из списка самой Django.
 """
 from django.core.cache import cache
@@ -12,26 +12,24 @@ PAGE = "admin:app_telegram_projectparticipation_"
 MENU = (
     ("grp_events", ("EcoProject", "ProjectParticipation", (PAGE + "report", "nav_report", "report", ""),
                     (PAGE + "certificate", "nav_cert", "cert", ""), "EventFeedback")),
-    ("grp_check", ((PAGE + "proofs", "nav_proofs", "shot", "proofs"), (PAGE + "spots", "nav_spots", "pin", "spots"))),
+    ("grp_check", ((PAGE + "spots", "nav_spots", "pin", "spots"),)),
     ("grp_people", ("TGUser", "TeamMemberYashilQullar")),
     ("grp_site", ("Article", "Tag", "Partner", (PAGE + "assistant", "nav_ai", "chat", ""))),
 )
 ICONS = {"EcoProject": "calendar", "ProjectParticipation": "check", "EventFeedback": "star", "TGUser": "people",
          "TeamMemberYashilQullar": "team", "Article": "post", "Tag": "tag", "Partner": "heart"}
-TABS = ("home", "calendar", "shot", "people")          # нижняя панель на телефоне
+TABS = ("home", "calendar", "pin", "people")          # нижняя панель на телефоне
 
 
 def counters() -> dict:
-    """Сколько скриншотов и мест ждут решения. Кэш минуту: меню есть на каждой странице."""
+    """Сколько мест ждут решения. Кэш минуту: меню есть на каждой странице."""
     n = cache.get("yq_nav_counters")
     if n is None:
-        from . import proofs, spots
-        n = {}
-        for key, read in (("proofs", lambda: len(proofs.all_proofs("new"))), ("spots", lambda: spots.counts().get("new", 0))):
-            try:
-                n[key] = read()
-            except Exception:                            # Redis не ответил: меню важнее счётчика
-                n[key] = 0
+        from . import spots
+        try:
+            n = {"spots": spots.counts().get("new", 0)}
+        except Exception:                                # Redis не ответил: меню важнее счётчика
+            n = {"spots": 0}
         cache.set("yq_nav_counters", n, 60)
     return n
 

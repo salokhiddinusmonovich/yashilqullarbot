@@ -12,12 +12,10 @@ import { getSeason } from "./components/effects/season";
 
 const q = new URLSearchParams(location.search), scene = q.get("scene")!, winter = getSeason() === "winter";
 document.documentElement.dataset.season = getSeason();
-document.documentElement.dataset.theme = scene === "points" ? "dark" : "light";
+document.documentElement.dataset.theme = "light";
 
 const FIRS: Record<string, Fir[]> = {
   hello: [{ x: .03, h: .4, near: .3 }, { x: .1, h: .26, near: .05 }, { x: .2, h: .2, near: 0 }, { x: .93, h: .74, near: .6 }, { x: 1.0, h: .98, near: .95 }],
-  shot: [{ x: .02, h: .5, near: .5 }, { x: .09, h: .3, near: .15 }, { x: .42, h: .3, near: .1 }, { x: .5, h: .44, near: .35 }, { x: .97, h: .8, near: .8 }],
-  points: [{ x: .02, h: .56, near: .55 }, { x: .1, h: .36, near: .2 }, { x: .2, h: .24, near: 0 }, { x: .94, h: .74, near: .5 }, { x: 1.0, h: .98, near: .95 }],
   invite: [{ x: .02, h: .62, near: .6 }, { x: .1, h: .4, near: .2 }, { x: .97, h: .8, near: .8 }],
   profile: [{ x: .74, h: .28, near: .05 }, { x: .8, h: .44, near: .3 }, { x: .88, h: .66, near: .55 }, { x: .97, h: .95, near: .95 }],
   qr: [{ x: .02, h: .8, near: .8 }, { x: .1, h: .5, near: .3 }, { x: .2, h: .32, near: .05 }, { x: .82, h: .36, near: .05 }, { x: .9, h: .6, near: .4 }, { x: .99, h: .95, near: .95 }],
@@ -47,19 +45,12 @@ const Mark = ({ x, y, w }: { x: number; y: number; w: number }) => <div style={{
 
 const SCENES: Record<string, () => React.ReactNode> = {
   hello: () => <><Mark x={70} y={170} w={600} /><Hand x={730} h={700} /></>,
-  points: () => <Hand x={740} h={690} />,
   invite: () => <><Hand x={860} h={420} dim /><Hand x={470} h={560} /></>,
   profile: () => <><Mark x={1010} y={70} w={200} />{!winter && <Hand x={950} h={400} dim />}</>,
   qr: () => <><Mark x={375} y={96} w={330} />
     <div style={{ position: "absolute", left: 210, top: 350, width: 660, height: 660, background: "#fff", borderRadius: 40, boxShadow: "0 24px 60px rgba(20,60,60,.16)" }}>{winter && <Drift cap className="art-panelcap" />}</div></>,
   events: () => <Photo src="/photos/grow-4.webp" y={300} pos="50% 78%" />,
   about: () => <><Photo src="/photos/pano.webp" y={438} pos="50% 60%" /><Mark x={930} y={110} w={270} /></>,
-  shot: () => <div style={{ position: "absolute", left: 790, top: 130, width: 370, height: 740, borderRadius: 54, background: "#141414", padding: 13, transform: "rotate(4deg)", boxShadow: "0 30px 70px rgba(20,60,60,.28)" }}>
-    <div style={{ position: "relative", width: "100%", height: "100%", borderRadius: 42, overflow: "hidden" }}>
-      <img src="/photos/strip-1.webp" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "47% 50%" }} />
-      <div style={{ position: "absolute", left: 16, right: 16, top: 16, display: "flex", gap: 5 }}>{[1, 1, .4].map((o, i) => <i key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: "#fff", opacity: o }} />)}</div>
-      <div style={{ position: "absolute", left: 34, bottom: 44, padding: "14px 24px", borderRadius: 16, background: "#fffdf8", font: "650 25px Onest", color: "#1f6b46" }}>@yashilqollar</div>
-    </div></div>,
 };
 const nature = scene in FIRS;
 

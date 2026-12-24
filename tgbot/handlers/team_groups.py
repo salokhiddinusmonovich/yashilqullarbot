@@ -96,7 +96,7 @@ async def send_role_cards(bot, tg: int, lang: str, chat_id: int | None = None):
 async def roles_callback(call: types.CallbackQuery):
     lang = await lang_of(call.from_user.id) or "uz"
     if not await _founder(call.from_user.id):
-        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        await call.answer(t("founder_only", lang), show_alert=True)
         return
     await call.answer()
     await send_role_cards(call.bot, call.from_user.id, lang)
@@ -107,7 +107,7 @@ async def set_role(call: types.CallbackQuery):
     from app_telegram import team_groups as TG
     lang = await lang_of(call.from_user.id) or "uz"
     if not await _founder(call.from_user.id):
-        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        await call.answer(t("founder_only", lang), show_alert=True)
         return
     _, role, tg = call.data.split(":")
     await sync_to_async(TG.set_role)(int(tg), role)
@@ -218,7 +218,7 @@ async def pick_section(call: types.CallbackQuery):
     _, section, chat = call.data.split(":")
     chat_id, lang = int(chat), await lang_of(call.from_user.id) or "uz"
     if not await _founder(call.from_user.id):
-        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        await call.answer(t("founder_only", lang), show_alert=True)
         return
     if section == "none":
         await sync_to_async(TG.unlink)(chat_id)
@@ -243,7 +243,7 @@ async def status(message: types.Message):
     from app_telegram import team_groups as TG
     from app_telegram.models import TGUser
     if not await _founder(message.from_user.id):
-        await message.answer(t("proof_m_denied"))
+        await message.answer(t("founder_only"))
         return
     lang, name = await lang_of(message.from_user.id) or "uz", (message.get_args() or "").strip().lstrip("@")
     if name:
@@ -282,7 +282,7 @@ async def change(call: types.CallbackQuery):
     from app_telegram import team_groups as TG
     lang, chat_id = await lang_of(call.from_user.id) or "uz", int(call.data.split(":")[1])
     if not await _founder(call.from_user.id):
-        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        await call.answer(t("founder_only", lang), show_alert=True)
         return
     g = (await sync_to_async(TG.groups)()).get(chat_id)
     await call.answer()
@@ -294,7 +294,7 @@ async def refresh(call: types.CallbackQuery):
     from app_telegram import team_groups as TG
     lang = await lang_of(call.from_user.id) or "uz"
     if not await _founder(call.from_user.id):
-        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        await call.answer(t("founder_only", lang), show_alert=True)
         return
     await call.answer(t("team_started", lang), show_alert=True)
 
@@ -339,7 +339,7 @@ async def review(call: types.CallbackQuery):
     from app_telegram import team_groups as TG
     lang = await lang_of(call.from_user.id) or "uz"
     if not await _founder(call.from_user.id):
-        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        await call.answer(t("founder_only", lang), show_alert=True)
         return
     await call.answer()
     wait = await sync_to_async(TG.waiting)()
@@ -357,7 +357,7 @@ async def decide(call: types.CallbackQuery):
     from app_telegram.models import TGUser
     lang = await lang_of(call.from_user.id) or "uz"
     if not await _founder(call.from_user.id):
-        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        await call.answer(t("founder_only", lang), show_alert=True)
         return
     _, act, tg = call.data.split(":")
     user = await sync_to_async(lambda: TGUser.objects.filter(tg_id=int(tg)).first())()
@@ -411,7 +411,7 @@ async def photo_ask_decide(call: types.CallbackQuery):
     from app_telegram import team_groups as TG
     lang = await lang_of(call.from_user.id) or "uz"
     if not await _founder(call.from_user.id):
-        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        await call.answer(t("founder_only", lang), show_alert=True)
         return
     await call.answer()
     try:
@@ -513,7 +513,7 @@ async def manual_callback(call: types.CallbackQuery):
     from tgbot.services.lang import _aclient
     lang = await lang_of(call.from_user.id) or "uz"
     if not await _founder(call.from_user.id):
-        await call.answer(t("proof_m_denied", lang), show_alert=True)
+        await call.answer(t("founder_only", lang), show_alert=True)
         return
     _, act, arg = call.data.split(":")
     if act == "del":

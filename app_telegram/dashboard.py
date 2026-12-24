@@ -2,18 +2,17 @@
 📊 Данные двух дашбордов: админки (templates/admin/index.html) и личного кабинета (GET /webapp/dashboard/).
 
 Только настоящие цифры из базы и Redis, ничего не дорисовываем. Новых колонок в базе нет.
-История баллов нигде не записывается, поэтому собираем её из того, за что баллы дают: мероприятия, скриншоты,
+История баллов нигде не записывается, поэтому собираем её из того, за что баллы дают: мероприятия,
 друзья, дни рождения, грязные места. Чего так не объяснить (правки вручную, старые правила), честно показываем строкой «other»,
 и сумма всегда сходится с балансом.
 """
-import time
 from datetime import date, datetime, timedelta
 
 from django.core.cache import cache
 from django.db.models import Avg, Count, Max, Min, Q
 from django.utils import timezone
 
-from . import impact, proofs, referrals, services, spots
+from . import impact, referrals, services, spots
 from .models import EcoProject, EventFeedback, ProjectParticipation, TGUser
 
 EVENT_POINTS = 10                         # ProjectParticipation.save()
@@ -27,13 +26,6 @@ PROFILE_FIELDS = ("photo", "region", "phone", "age")
 
 def _day(ts: int) -> datetime:
     return timezone.localtime(datetime.fromtimestamp(ts, tz=timezone.utc))
-
-
-def _all_proofs() -> list:
-    try:
-        return proofs.all_proofs() if proofs.ON else []
-    except Exception:
-        return []
 
 
 # ─────────────────────────── личный кабинет ───────────────────────────
@@ -81,12 +73,6 @@ def ledger(user) -> list:
     """За что начислены баллы, новое сверху: [{kind, points, title, date}]."""
     rows = [{"kind": "event", "points": EVENT_POINTS, "title": title, "date": timezone.localtime(d)}
             for title, d in ProjectParticipation.objects.filter(user=user, status='attended').values_list('project__title', 'project__date')]
-    try:
-        mine = proofs.of_user(user.id, 0)
-    except Exception:
-        mine = []
-    rows += [{"kind": "shot", "points": p["points"], "title": "", "date": _day(int(p.get("decided_at") or 0) or p["created"])}
-             for p in mine if p["status"] == "approved"]
     rows += [{"kind": "friend", "points": pts, "title": "", "date": d} for d, pts in _friends(user)]
     rows += [{"kind": "birthday", "points": pts, "title": "", "date": d} for d, pts in _birthdays(user)]
     for s in spots.all_spots():
@@ -144,8 +130,6 @@ def _next_steps(user, missing) -> list:
     rest = [f for f in missing if f != "region"]
     if rest:
         steps.append({"kind": "profile", "fields": rest})
-    if proofs.ON:
-        steps.append({"kind": "shot", "points": proofs.POINTS})
     if user.tg_id:
         steps.append({"kind": "friend", "points": referrals.BONUS})
     return steps
@@ -155,7 +139,7 @@ def user_dashboard(user) -> dict:
     today = timezone.localdate()
     rows = ledger(user)
     sources = []
-    for kind in ("event", "shot", "friend", "birthday", "spot"):
+    for kind in ("event", "friend", "birthday", "spot"):
         part = [x for x in rows if x["kind"] == kind]
         if part:
             sources.append({"kind": kind, "count": len(part), "points": sum(x["points"] for x in part)})
@@ -176,10 +160,6 @@ def user_dashboard(user) -> dict:
 
     missing = missing_fields(user)
     step = next((s for s in RANK_STEPS if user.balance < s), None)
-    try:
-        pending = sum(1 for p in proofs.of_user(user.id, 0) if p["status"] == "new") if proofs.ON else 0
-    except Exception:
-        pending = 0
     up = lambda n, by: -(-n // by)               # деление с округлением вверх
     return {
         "balance": user.balance,
@@ -190,9 +170,7 @@ def user_dashboard(user) -> dict:
         "activity": activity,
         "ledger": [{**x, "date": x["date"].isoformat()} for x in rows[:12]],
         "ledger_total": len(rows),
-        "pending": pending,
-        "level": {"next_at": step, "left": step - user.balance, "events": up(step - user.balance, EVENT_POINTS),
-                  "shots": up(step - user.balance, proofs.POINTS) if proofs.ON else None} if step else None,
+        "level": {"next_at": step, "left": step - user.balance, "events": up(step - user.balance, EVENT_POINTS)} if step else None,
         "profile": {"done": len(PROFILE_FIELDS) - len(missing), "total": len(PROFILE_FIELDS), "missing": missing},
         "next": _next_steps(user, missing),
     }
@@ -231,18 +209,14 @@ def _show_rate(start: date, end: date) -> int | None:
     return round(100 * c["came"] / c["all"]) if c["all"] else None
 
 
-def _numbers(start: date, end: date, shots: list) -> dict:
+def _numbers(start: date, end: date) -> dict:
     visits = ProjectParticipation.objects.filter(status='attended', project__date__date__gte=start, project__date__date__lte=end)
-    mine = [p for p in shots if start <= _day(p["created"]).date() <= end]
-    ok = [p for p in mine if p["status"] == "approved"]
-    active = set(visits.values_list('user_id', flat=True)) | {p["uid"] for p in mine if p["uid"]}
     return {
         "new": TGUser.objects.filter(created__date__gte=start, created__date__lte=end).count(),
-        "active": len(active),
+        "active": visits.values('user_id').distinct().count(),
         "events": visits.values('project_id').distinct().count(),
         "visits": visits.count(),
         "show": _show_rate(start, end),
-        "shots": len(ok),
     }
 
 
@@ -277,14 +251,10 @@ def _chart(per_day: dict, buckets: list) -> list:
     return rows
 
 
-def _todo(shots: list) -> list:
-    """Что ждёт действий, самое срочное сверху: [{key, n, hours?, events?}] (ссылки — в admin.py)."""
+def _todo() -> list:
+    """Что ждёт действий, самое срочное сверху: [{key, n, events?}] (ссылки — в admin.py)."""
     now = timezone.now()
     out = []
-    new = [p for p in shots if p["status"] == "new"]
-    if new:
-        out.append({"key": "proofs", "n": len(new), "hours": int((time.time() - min(p["created"] for p in new)) // 3600)})
-
     events = lambda ps: [{"id": p.id, "title": p.title, "date": timezone.localtime(p.date)} for p in ps]
     upcoming = list(services.with_counts(EcoProject.objects.filter(is_active=True, date__gte=now)).order_by('date'))
     past = list(services.with_counts(EcoProject.objects.filter(is_active=True, date__lt=now - timedelta(hours=6), date__gte=now - timedelta(days=30))).order_by('-date'))
@@ -337,35 +307,38 @@ def _regions(start: date, end: date) -> list:
     return sorted(out, key=lambda r: (-r["people"], r["name"]))
 
 
-def _top_people(start: date, end: date, shots: list, limit=6) -> list:
-    """Кто больше всех сделал за период: мероприятия + одобренные скриншоты, в баллах."""
+def _top_people(start: date, end: date, limit=6) -> list:
+    """Кто больше всех сделал за период: мероприятия, в баллах."""
     agg = {}
     for uid, n in (ProjectParticipation.objects.filter(status='attended', project__date__date__gte=start, project__date__date__lte=end)
                    .values_list('user_id').annotate(n=Count('id'))):
-        agg[uid] = {"events": n, "shots": 0, "points": n * EVENT_POINTS}
-    for p in shots:
-        if p["status"] == "approved" and p["uid"] and start <= _day(p["created"]).date() <= end:
-            a = agg.setdefault(p["uid"], {"events": 0, "shots": 0, "points": 0})
-            a["shots"] += 1
-            a["points"] += p["points"]
+        agg[uid] = {"events": n, "points": n * EVENT_POINTS}
     names = dict(TGUser.objects.filter(id__in=list(agg)).values_list('id', 'fullname'))
     rows = [{"id": uid, "name": names[uid], **a} for uid, a in agg.items() if uid in names]
     return sorted(rows, key=lambda x: (-x["points"], x["name"]))[:limit]
 
 
+def month_top(limit: int = 10, today: date | None = None) -> dict:
+    """🏅 Волонтёр месяца: кто был на большем числе мероприятий с 1-го числа, при равенстве — у кого баллов больше.
+    {month: "2026-12", items: [{uid, points, count}]} — лучшие первыми."""
+    day = today or timezone.localdate()
+    rows = (ProjectParticipation.objects.filter(status='attended', project__date__date__gte=day.replace(day=1), project__date__date__lte=day)
+            .values('user_id').annotate(n=Count('id')).order_by('-n', '-user__balance', 'user_id')[:limit])
+    return {"month": day.strftime("%Y-%m"), "items": [{"uid": x["user_id"], "points": x["n"] * EVENT_POINTS, "count": x["n"]} for x in rows]}
+
+
 def admin_dashboard(days: int = 30) -> dict:
     """Всё для главной страницы админки за последние days дней и сравнение с такими же днями до них. Кэш 60 сек."""
     days = days if days in PERIODS else 30
-    key = f"yq_admin_dashboard3:{days}"
+    key = f"yq_admin_dashboard4:{days}"
     data = cache.get(key)
     if data:
         return data
     end = timezone.localdate()
     start = end - timedelta(days=days - 1)
-    shots = _all_proofs()
-    now_n, was = _numbers(start, end, shots), _numbers(start - timedelta(days=days), start - timedelta(days=1), shots)
+    now_n, was = _numbers(start, end), _numbers(start - timedelta(days=days), start - timedelta(days=1))
     cards = []
-    for k in ("new", "active", "events", "visits", "show", "shots"):
+    for k in ("new", "active", "events", "visits", "show"):
         a, b = now_n[k], was[k]
         cards.append({"key": k, "n": a, "was": b, "pct": k == "show", "diff": None if a is None or b is None else a - b})
 
@@ -384,10 +357,10 @@ def admin_dashboard(days: int = 30) -> dict:
         "users": TGUser.objects.count(),
         "cards": cards,
         "signups": _chart(signups, buckets), "visits": _chart(visits, buckets),
-        "todo": _todo(shots),
+        "todo": _todo(),
         "funnel": _funnel(),
         "regions": _regions(start, end),
-        "top": _top_people(start, end, shots),
+        "top": _top_people(start, end),
         "feedback": {"avg": round(fb["avg"], 1) if fb["n"] else None, "n": fb["n"]},
     }
     cache.set(key, data, 60)

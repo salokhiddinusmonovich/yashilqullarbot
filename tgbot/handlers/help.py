@@ -21,7 +21,6 @@ def _user(tg_id: int):
 
 async def sections_for(bot, tg_id: int) -> list:
     """Разделы, которые человеку доступны. Проверки те же, что у самих функций."""
-    from app_telegram import proofs
     from app_telegram.services import is_staff
     from tgbot.services import birthdays
     from .admin_panel import is_admin
@@ -29,8 +28,6 @@ async def sections_for(bot, tg_id: int) -> list:
     founder = bool(user) and user.role == "Founder"
     boss = await birthdays.owner()
     out = []
-    if proofs.can_moderate(user):
-        out.append("shots")
     if is_staff(user):
         out.append("staff")
     if user and user.is_admin:
@@ -45,17 +42,17 @@ async def sections_for(bot, tg_id: int) -> list:
 
 
 class _Values(dict):
-    """{shot_pts} — отсюда, {btn_events} — подпись кнопки из i18n."""
+    """{event_pts} — отсюда, {btn_events} — подпись кнопки из i18n."""
 
     def __missing__(self, key):
         return t(key)
 
 
 def _fill(entry: dict) -> str:
-    from app_telegram import proofs, referrals, spots
+    from app_telegram import referrals, spots
     from tgbot.services import birthdays, cert_delivery, digest, impact_prompt, reminders
     return entry[current_lang.get()].format_map(_Values(
-        event_pts=EVENT_POINTS, shot_pts=proofs.POINTS, friend_pts=referrals.BONUS, spot_pts=spots.POINTS_ACCEPTED,
+        event_pts=EVENT_POINTS, friend_pts=referrals.BONUS, spot_pts=spots.POINTS_ACCEPTED,
         clean_pts=spots.POINTS_CLEANED, bday_pts=birthdays.POINTS, bday_h=birthdays.HOUR, remind_h=reminders.REMIND_HOUR,
         cert_h=cert_delivery.CERT_HOUR, digest_h=digest.DIGEST_HOUR, impact_h=f"{impact_prompt.AFTER_H:g}"))
 
@@ -65,11 +62,8 @@ def _label(key: str) -> str:
 
 
 def _home(sections: list) -> tuple:
-    from . import shot_only
     staff = len(sections) > 3
     text = _fill(G.HOME["staff" if staff else "volunteer"])
-    if staff and shot_only.ON:
-        text += _fill(G.HOME["shot_only"])
     kb = InlineKeyboardMarkup(row_width=2).add(*[Btn(_label(s), callback_data=f"gd:{s}") for s in sections])
     return text, kb.row(Btn(t("ask_btn"), callback_data="ask:start"))
 

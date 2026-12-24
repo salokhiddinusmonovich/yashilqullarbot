@@ -6,7 +6,7 @@
 Пересобрать, если на сайте поменялся рисунок:
 
 1. Скопировать `botart.html` в корень сайта, `botart.tsx` в `src/`, запустить `npx vite --port 5199`.
-2. `node shoot.cjs /tmp/art` (нужен playwright): 8 сцен × 5 сезонов в png.
+2. `node shoot.cjs /tmp/art` (нужен playwright): 6 сцен × 5 сезонов в png.
 3. `python webp.py /tmp/art` сохранит их сюда в webp.
 4. Увеличить `VERSION` в `cards.py`. Файлы `botart.*` из сайта убрать.
 

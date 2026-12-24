@@ -7,7 +7,7 @@
   <div>
     <h2>{% yq "usr_title" %}</h2>
     <div class="big">{{ yq_user.balance }}</div>
-    <small>{% if yq_user.place %}{% yq "usr_place" n=yq_user.place.place t=yq_user.place.total %}. {% endif %}{% yq "usr_month" p=yq_user.month.points %}{% if yq_user.pending %}. {% yq "usr_pending" n=yq_user.pending %}{% endif %}</small>
+    <small>{% if yq_user.place %}{% yq "usr_place" n=yq_user.place.place t=yq_user.place.total %}. {% endif %}{% yq "usr_month" p=yq_user.month.points %}</small>
     {% for s in yq_user.sources %}<p><span>{{ s.title }}{% if s.count %} <small>× {{ s.count }}</small>{% endif %}</span><b>{{ s.points }}</b></p>{% endfor %}
   </div>
   <div>

@@ -8,7 +8,6 @@ from asgiref.sync import sync_to_async
 from app_telegram import birth
 from tgbot.i18n import t
 from tgbot.services import birthdays as BD
-from . import shot_only
 from .link_account import ask_if_registered
 from .register import _user, offer
 from ..keyboards import reply
@@ -21,16 +20,16 @@ def _registered(tg_id: int) -> bool:
 
 
 async def _is_date(message: types.Message) -> bool:
-    """В режиме скриншотов дату принимаем всегда, в обычном боте — только если сами её спросили."""
+    """Дату принимаем, только если сами её спросили."""
     if not birth.looks_like(message.text):
         return False
-    if not await shot_only._for_people(message) and not await BD.was_asked(message.from_user.id):
+    if not await BD.was_asked(message.from_user.id):
         return False
     return await _registered(message.from_user.id)
 
 
 async def _date_from_stranger(message: types.Message) -> bool:
-    return bool(birth.parse(message.text)) and not await shot_only._for_people(message) and not await _registered(message.from_user.id)
+    return bool(birth.parse(message.text)) and not await _registered(message.from_user.id)
 
 
 async def on_stranger_date(message: types.Message):
@@ -45,12 +44,9 @@ async def on_date(message: types.Message):
         return
     await BD.save_date(message.from_user.id, born)
     text = t("bday_saved", date=born.strftime("%d.%m.%Y"))
-    if await shot_only._for_people(message):
-        await message.answer(text)
-    else:
-        # обычный режим: возвращаем меню (его убирал режим скриншотов) и предлагаем заполнить остальное
-        await message.answer(text, reply_markup=await reply.main_menu(message.from_user.id))
-        await offer(message, await _user(message.from_user.id))
+    # вместе с ответом возвращаем меню и предлагаем заполнить остальное
+    await message.answer(text, reply_markup=await reply.main_menu(message.from_user.id))
+    await offer(message, await _user(message.from_user.id))
     await BD.tell_if_watched(message.bot, message.from_user.id, message.from_user.username, born)
 
 
@@ -96,7 +92,5 @@ def register_birthdays(dp: Dispatcher):
     dp.register_message_handler(ask_all, _from_boss, commands=["tugilgan_kun"], chat_type=types.ChatType.PRIVATE, state="*")
     dp.register_message_handler(watch_command, _from_boss, commands=["kuzat"], chat_type=types.ChatType.PRIVATE, state="*")
     dp.register_callback_query_handler(ask_all_decision, lambda c: (c.data or "").startswith("bdall:"), _from_boss, state="*")
-    # у людей мог остаться незаконченный шаг прежнего бота — в режиме скриншотов он ответу не мешает
-    dp.register_message_handler(on_date, shot_only._for_people, _is_date, chat_type=types.ChatType.PRIVATE, content_types=types.ContentTypes.TEXT, state="*")
     dp.register_message_handler(on_date, _is_date, chat_type=types.ChatType.PRIVATE, content_types=types.ContentTypes.TEXT)
     dp.register_message_handler(on_stranger_date, _date_from_stranger, chat_type=types.ChatType.PRIVATE, content_types=types.ContentTypes.TEXT)

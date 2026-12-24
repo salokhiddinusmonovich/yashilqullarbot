@@ -1,9 +1,8 @@
-"""🔑 Вход: ссылка с сайта через бота (и в режиме скриншотов), виджет, пароль, перебор, регистр email."""
+"""🔑 Вход: ссылка с сайта через бота, виджет, пароль, перебор, регистр email."""
 import os, sys, asyncio, hashlib, hmac, time
 from datetime import timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
-os.environ["SHOT_ONLY"] = "1"; os.environ["PROOF_MODERATORS"] = "salo_kh"
 import django; django.setup()
 from django.conf import settings; settings.TELEGRAM_BOT_TOKEN = "123456:TEST"
 from django.core.management import call_command
@@ -48,7 +47,7 @@ def token(): return post(api.CreateLoginTokenView, {}).data["token"]
 
 u = TGUser.objects.create(tg_id=700, fullname="Aziza Karimova")
 tok = token(); start(700, f"login_{tok}")
-check(OUT == [t("login_ask")] and poll(tok).data["status"] == "pending", "вход с сайта работает при скриншотах, но без «Да» не пускает")
+check(OUT == [t("login_ask")] and poll(tok).data["status"] == "pending", "вход с сайта: без «Да» не пускает")
 tap(700, f"login:{tok}"); r = poll(tok); u.refresh_from_db()
 check(OUT == [t("login_confirmed")] and r.data["status"] == "confirmed" and r.data["user"]["id"] == u.id, "«Да, это я» → вошли")
 check(u.fullname == "Aziza Karimova", "имя из анкеты не заменяется ником")
@@ -58,8 +57,7 @@ LoginToken.objects.filter(token=tok).update(created_at=timezone.now() - timedelt
 start(700, f"login_{tok}"); check(OUT == [t("login_expired")], "через 15 минут ссылка не действует")
 tap(700, f"login:{tok}"); check(OUT == [t("login_expired")] and poll(tok).status_code == 404, "и старая кнопка тоже")
 tok = token(); tap(800, f"login:{tok}", "Yangi"); check(TGUser.objects.get(tg_id=800).fullname == "Yangi", "новый человек с сайта: аккаунт создаётся")
-start(700, ""); check("+30" in OUT[0], "обычный /start по-прежнему просит скриншот")
-tap(700, "acc_new_user"); check(OUT == [], "остальные старые кнопки по-прежнему закрыты")
+start(700, ""); check("Aziza Karimova" in OUT[0], "обычный /start — приветствие и меню")
 
 def widget(auth_date, **kw):
     d = {"id": "700", "first_name": "Nick", "auth_date": str(auth_date), **kw}
@@ -76,7 +74,7 @@ arg = link(site).data["deep_link"].split("start=")[1]
 start(901, arg); check("Sayt &lt;i&gt;Odam" in OUT[0] and "odam@s.uz" not in OUT[0], "привязка с сайта: показываем, чей аккаунт, почту прячем")
 tap(901, "tglink:no"); site.refresh_from_db(); check(site.tg_id is None, "«Нет» — не привязываем")
 start(700, arg); check(OUT == [t("tglink_has_account")], "у Telegram уже есть аккаунт — подсказываем войти через Telegram")
-tap(901, "tglink:" + arg[5:]); site.refresh_from_db(); check(site.tg_id == 901 and OUT == [t("link_success", name="Sayt &lt;i&gt;Odam")], "«Да» — привязан, в режиме скриншотов без меню")
+tap(901, "tglink:" + arg[5:]); site.refresh_from_db(); check(site.tg_id == 901 and OUT[:2] == [t("link_success", name="Sayt &lt;i&gt;Odam"), t("main_menu")], "«Да» — привязан, сразу меню")
 tap(902, "tglink:" + arg[5:]); site.refresh_from_db(); check(site.tg_id == 901 and OUT == [t("login_expired")], "ссылка одноразовая")
 check(link(site).status_code == 409, "второй раз привязывать нечего")
 

@@ -2,7 +2,7 @@
 import os, sys, asyncio, json, pathlib
 from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"; os.environ["SHOT_ONLY"] = "0"
+os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
 import django; django.setup()
 from django.core.management import call_command
 call_command("migrate", run_syncdb=True, verbosity=0)
@@ -18,7 +18,7 @@ from API.serializers import LeaderboardEntrySerializer, RegionTeamMemberSerializ
 from API.webapp import MeView
 from app_telegram import anketa, birth, districts, schema
 from app_telegram.models import TGUser
-from tgbot.handlers import register as R, shot_only
+from tgbot.handlers import register as R
 ok = 0
 def check(c, m):
     global ok; assert c, m; ok += 1; print("  ✓", m)
@@ -133,6 +133,4 @@ check(schema.ensure_columns() == [], "колонка есть → ничего �
 with connection.cursor() as cur: [cur.execute(f'ALTER TABLE {t_} DROP COLUMN {c_}') for t_, c_, _ in schema.COLUMNS]
 call_command("ensure_schema"); old.refresh_from_db()
 check(old.fullname == "Eski" and old.age == 21 and old.birth_date is None, "старая база: колонки добавлены, данные целы")
-import importlib, unittest.mock as um
-with um.patch.dict(os.environ): os.environ.pop("SHOT_ONLY"); check(importlib.reload(shot_only).ON, "по умолчанию бот по-прежнему только принимает скриншоты")
 print(f"OK: {ok} проверок")

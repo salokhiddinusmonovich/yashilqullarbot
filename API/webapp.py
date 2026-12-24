@@ -30,7 +30,7 @@ from rest_framework import status, views
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from app_telegram import birth, certificates, cv, dashboard, districts, impact, proofs, referrals, services, spots, waitlist, wrapped
+from app_telegram import birth, certificates, cv, dashboard, districts, impact, referrals, services, spots, waitlist, wrapped
 from app_telegram.models import TGUser, EcoProject, ProjectParticipation
 from app_telegram.telegram import send_in_background, is_channel_member
 from app_telegram.thumbs import thumb_url
@@ -217,7 +217,6 @@ def bootstrap_data(request, user: TGUser, lang: str = None):
         "impact": my_impact(user),
         "wrapped": wrapped_info(user, lang),
         "spots": spots_summary(user),
-        "proofs": proofs.summary(user.id),
         "regions": [[code, region_label(code, lang)] for code in TGUser.Region.values],
     }
 
@@ -259,8 +258,8 @@ class WebAppLoginView(views.APIView):
 
 class MonthVolunteersView(views.APIView):
     """
-    GET /volunteers/month/ — 🏅 волонтёры месяца для сайта (без входа): кто больше всех получил баллов
-    за одобренные скриншоты с 1-го числа. { month: "2026-12", items: [ {id, fullname, photo, region_label, points, count} ] }.
+    GET /volunteers/month/ — 🏅 волонтёры месяца для сайта (без входа): кто был на большем числе
+    мероприятий с 1-го числа (points — баллы за них, count — сколько мероприятий). { month: "2026-12", items: [ {id, fullname, photo, region_label, points, count} ] }.
     Только публичные поля, кэш 5 минут.
     """
     permission_classes = [AllowAny]
@@ -272,7 +271,7 @@ class MonthVolunteersView(views.APIView):
         key = f"month_vol:{lang}"
         data = cache.get(key)
         if data is None:
-            top = proofs.month_top(10) if proofs.ON else {"month": timezone.localdate().strftime("%Y-%m"), "items": []}
+            top = dashboard.month_top(10)
             users = {u.id: u for u in TGUser.objects.filter(id__in=[i["uid"] for i in top["items"]])}
             data = {"month": top["month"], "items": [
                 {"id": u.id, "fullname": u.fullname, "photo": _abs(request, thumb_url(u.photo, 160)),
@@ -1042,37 +1041,3 @@ class PublicSpotsView(views.APIView):
         resp = Response({"spots": items, "counts": {k: sum(1 for x in items if x["status"] == k) for k in spots.PUBLIC}})
         resp["Cache-Control"] = "public, max-age=300"
         return resp
-
-
-# ─────────────────────────── 📸 Skrinshot → ball ───────────────────────────
-
-class ProofsView(_Auth):
-    """
-    GET  /webapp/proofs/ — мои скриншоты, сколько баллов, сколько ещё можно сегодня.
-    POST /webapp/proofs/ (multipart: photo) → {result: ok | limit | dup | bad, ...то же, что GET}
-    Основателям (роль Founder) бот присылает карточку с ✅ / ❌ — как и из чата.
-    """
-
-    def _state(self, user):
-        return {"items": [proofs.payload(p) for p in proofs.of_user(user.id)], "per_day": proofs.PER_DAY,
-                "left": proofs.left_today(user.id), "points": proofs.POINTS}
-
-    def get(self, request):
-        return Response(self._state(request.user))
-
-    def post(self, request):
-        from app_telegram.telegram import run_with_bot_in_background
-        user = request.user
-        f = request.FILES.get("photo")
-        try:
-            if not proofs.ON or not f or f.size > proofs.MAX_BYTES:
-                raise proofs.Refused("bad")
-            p = proofs.create(user, f.read())
-        except proofs.Refused as e:
-            return Response({"result": e.code, **self._state(user)})
-
-        async def notify(bot):
-            from tgbot.handlers.proofs import notify_moderators
-            await notify_moderators(bot, p, user)
-        run_with_bot_in_background(notify)
-        return Response({"result": "ok", **self._state(user)})

@@ -211,6 +211,11 @@ async def free_question(message: types.Message, state: FSMContext):
     await answer_user(message, state, text, audio)
 
 
+async def unexpected_photo(message: types.Message):
+    """Картинка, которую не ждал ни один обработчик выше: отвечаем, а не молчим."""
+    await message.answer(t("photo_unexpected"))
+
+
 async def ai_status(message: types.Message):
     """/ai — админам: работает ли бесплатный ИИ и почему нет."""
     from .admin_panel import is_admin
@@ -407,3 +412,4 @@ def register_assistant(dp: Dispatcher):
 def register_free_questions(dp: Dispatcher):
     """Регистрируется САМЫМ ПОСЛЕДНИМ: ловит только то, что никто другой не обработал (вне режимов)."""
     dp.register_message_handler(free_question, content_types=[types.ContentType.TEXT, types.ContentType.VOICE, types.ContentType.AUDIO], state=None)
+    dp.register_message_handler(unexpected_photo, content_types=[types.ContentType.PHOTO, types.ContentType.DOCUMENT], state="*")

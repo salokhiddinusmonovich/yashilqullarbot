@@ -111,7 +111,6 @@ class ProjectParticipationAdmin(ExportMixin, admin.ModelAdmin):
             path('certificate/', self.admin_site.admin_view(self.certificate_view), name='app_telegram_projectparticipation_certificate'),
             path('assistant/', self.admin_site.admin_view(self.assistant_view), name='app_telegram_projectparticipation_assistant'),
             path('spots/', self.admin_site.admin_view(self.spots_view), name='app_telegram_projectparticipation_spots'),
-            path('proofs/', self.admin_site.admin_view(self.proofs_view), name='app_telegram_projectparticipation_proofs'),
         ] + super().get_urls()
 
     def certificate_view(self, request):
@@ -284,123 +283,6 @@ class ProjectParticipationAdmin(ExportMixin, admin.ModelAdmin):
                                     "img": r["pics"][0]["s"] if r["pics"] else ""} for r in rows]),
         }
         return TemplateResponse(request, "admin/yq_spots.html", ctx)
-
-    def proofs_view(self, request):
-        """📸 Скриншоты волонтёров по людям. Решают только модераторы скриншотов: вход в админку не говорит, кто это в Telegram,
-        поэтому сначала человек один раз за сеанс подтверждает в боте «это я» (proofs.admin_token)."""
-        from datetime import datetime, timezone as dt_tz
-        from django.core.exceptions import PermissionDenied
-        from django.http import HttpResponseRedirect
-        from django.template.response import TemplateResponse
-        from django.utils.translation import get_language
-        from tgbot.i18n import t as bt
-        from . import proofs as PF
-
-        if not self.has_view_permission(request):
-            raise PermissionDenied
-        lang = (get_language() or "ru")[:2]
-        lang = lang if lang in ("uz", "ru", "en") else "ru"
-        ses = request.session
-        tg = PF.admin_confirmed(ses.get("proof_token", ""))
-        if tg:
-            ses["proof_mod"] = tg
-            del ses["proof_token"]
-        me = TGUser.objects.filter(tg_id=ses["proof_mod"]).first() if ses.get("proof_mod") else None
-        me = me if PF.can_moderate(me) else None
-        if request.method == "POST":
-            if not me or not self.has_change_permission(request):
-                raise PermissionDenied
-            ses["proof_note"] = self._proofs_act(request, me)
-            return HttpResponseRedirect(request.get_full_path())
-
-        link = ""
-        if not me and self.has_change_permission(request):
-            ses["proof_token"] = PF.admin_token(request.user.get_username(), ses.get("proof_token", ""))
-            link = f"https://t.me/{settings.TELEGRAM_BOT_USERNAME}?start=adm_{ses['proof_token']}"
-        groups = PF.people(PF.all_proofs())
-        nick = dict(TGUser.objects.filter(tg_id__in=[g[0]["tg"] for g in groups if g[0]["tg"]]).values_list("tg_id", "username"))
-
-        who = dict(TGUser.objects.filter(tg_id__in={p["revoked_by"] or p["handled_by"] for g in groups for p in g} - {0}).values_list("tg_id", "fullname"))
-
-        def row(p):
-            at = int(p.get("decided_at") or 0)
-            return {**p, "by": who.get(p["revoked_by"] or p["handled_by"], ""),
-                    "decided": timezone.localtime(datetime.fromtimestamp(at, tz=dt_tz.utc)) if at else None, "small": PF.photo_url(p["photo"], 500), "full": PF.photo_url(p["photo"]),
-                    "date": timezone.localtime(datetime.fromtimestamp(p["created"], tz=dt_tz.utc)),
-                    "label": trn("proofs_closed") if p["closed"] else bt(f"proof_st_{p['status']}", lang),
-                    "can": bool(me) and PF.can_moderate(me, p)}
-
-        # что показать на каждой вкладке: свои скриншоты вкладки и, для сравнения, уже одобренные того же человека
-        pick = {
-            "new": lambda g: [p for p in g if p["status"] == "new" and not p["repeat"]],
-            "repeats": lambda g: [p for p in g if p["status"] == "new" and p["repeat"]],
-            "extra": lambda g: [p for p in g if p["status"] == "approved"][1:],
-            "approved": lambda g: [p for p in g if p["status"] == "approved"],
-            "rejected": lambda g: [p for p in g if p["status"] in ("rejected", "revoked")],
-        }
-        st = request.GET.get("st")
-        st = st if st in pick else "new"
-        out = []
-        for g in groups:
-            items = pick[st](g)
-            if not items:
-                continue
-            paid = [p for p in g if p["status"] == "approved"]
-            if st == "repeats":
-                first = {p["repeat"]["id"]: p["repeat"] for p in items}
-            elif st == "extra":
-                first = {paid[0]["id"]: paid[0]}
-            else:
-                first = {}
-            p = g[0]
-            out.append({"name": p.get("name") or p["tg"], "tg": p["tg"], "nick": (nick.get(p["tg"]) or p.get("username") or "").lstrip("@"),
-                        "first": [row(x) for x in first.values()], "items_": [row(x) for x in items], "paid": paid if st == "new" else [],
-                        "ids": ", ".join(f"#{x['id']}" for x in paid), "wide": len(items) + len(first) > 1})
-        out.sort(key=lambda g: not g["wide"])            # сначала те, у кого несколько скриншотов
-        return TemplateResponse(request, "admin/yq_proofs.html", {
-            **self.admin_site.each_context(request), "title": trn("proofs_title"), "opts": self.model._meta, "st": st,
-            "groups": out[:100], "link": link, "me": me, "note": ses.pop("proof_note", ""), "points": PF.POINTS,
-            "tabs": [(k, trn(f"proofs_tab_{k}"), sum(len(f(g)) for g in groups)) for k, f in pick.items()],
-        })
-
-    def _proofs_act(self, request, me) -> str:
-        """Кнопки страницы скриншотов. → что получилось, одной строкой."""
-        from tgbot.handlers.proofs import after_admin
-        from . import proofs as PF
-        from .telegram import run_with_bot_in_background
-        act, by = request.POST.get("act"), me.tg_id
-        ids = [int(x) for x in request.POST.getlist("id") if x.isdigit()]
-        found = [p for p in map(PF.get, ids) if p and PF.can_moderate(me, p)]
-        done, closed, late = [], [], []
-
-        def put(result, to):
-            p, now = result
-            (to if now else late).append(p)
-            return now
-
-        if act == "back":
-            for p in found:
-                PF.keep(p["id"])
-            return trn("proofs_note_back", ids=", ".join(f"#{p['id']}" for p in found))
-        for p in found:
-            if act in ("approve", "approve_one"):
-                if put(PF.decide(p["id"], True, by), done) and act == "approve_one":
-                    for q in PF.of_person(p["uid"], p["tg"]):
-                        if q["status"] == "new" and q["id"] != p["id"]:
-                            put(PF.decide(q["id"], False, by, closed=True), closed)
-            elif act == "reject":
-                put(PF.decide(p["id"], False, by), done)
-            elif act == "close":
-                put(PF.decide(p["id"], False, by, closed=True), closed)
-            elif act == "revoke":
-                put(PF.revoke(p["id"], by), done)
-        if done or closed:
-            run_with_bot_in_background(lambda bot: after_admin(bot, done, closed))
-        names = lambda items: ", ".join(f"#{p['id']}" for p in items)
-        parts = [trn(f"proofs_note_{'approve' if act == 'approve_one' else act}", ids=names(done))] if done else []
-        parts += [trn("proofs_note_close", ids=names(closed))] if closed else []
-        parts += [trn("proofs_note_late", ids=names(late))] if late else []
-        return " ".join(parts)
 
     def assistant_view(self, request):
         """🤖 Что знает ИИ-помощник: свои заметки (media/assistant/extra.txt) + то, что берётся из базы."""
@@ -640,7 +522,7 @@ class TGUserAdmin(admin.ModelAdmin):
             from . import dashboard
             d = dashboard.user_dashboard(obj)
             context["yq_user"] = {
-                "balance": obj.balance, "place": d["place"], "month": d["month"], "pending": d["pending"],
+                "balance": obj.balance, "place": d["place"], "month": d["month"],
                 "sources": [{**s, "title": trn(f"src_{s['kind']}")} for s in d["sources"]],
                 "ledger": [{**x, "title": x["title"] or trn(f"src_{x['kind']}"), "date": datetime.fromisoformat(x["date"])} for x in d["ledger"][:8]],
             }
@@ -990,17 +872,12 @@ def dashboard_context(days=30):
         p.fill = min(100, round(100 * p.registered / p.max_participants)) if p.max_participants else 0
     events = reverse('admin:app_telegram_ecoproject_changelist')
     links = {
-        "proofs": reverse('admin:app_telegram_projectparticipation_proofs'),
         "badfb": reverse('admin:app_telegram_eventfeedback_changelist'),
         "noregion": reverse('admin:app_telegram_tguser_changelist') + "?region__isnull=True",
     }
     todo = []
     for x in data["todo"]:
-        if x["key"] == "proofs":
-            hint = trn("dash_todo_wait_h", n=x["hours"]) if x["hours"] < 48 else trn("dash_todo_wait_d", n=x["hours"] // 24)
-        else:
-            hint = trn(f"dash_todo_{x['key']}_hint")
-        todo.append({**x, "url": links.get(x["key"], events), "title": trn(f"dash_todo_{x['key']}"), "hint": hint})
+        todo.append({**x, "url": links.get(x["key"], events), "title": trn(f"dash_todo_{x['key']}"), "hint": trn(f"dash_todo_{x['key']}_hint")})
     return {
         "yq": data, "yq_todo": todo, "yq_upcoming": upcoming,
         "yq_periods": [(d, trn(f"dash_p{d}")) for d in dashboard.PERIODS],

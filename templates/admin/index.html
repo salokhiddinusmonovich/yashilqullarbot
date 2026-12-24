@@ -116,7 +116,7 @@
       {% if yq.top %}
       <section class="d-sec">
         <h2>{% yq "dash_top" %}</h2>
-        {% for p in yq.top %}<div class="d-row d-rec"><div><a href="{% url 'admin:app_telegram_tguser_change' p.id %}"><b>{{ p.name }}</b></a><div class="d-mute">{% yq "dash_top_line" e=p.events s=p.shots %}</div></div><div class="d-n"><b>{{ p.points }}</b></div></div>{% endfor %}
+        {% for p in yq.top %}<div class="d-row d-rec"><div><a href="{% url 'admin:app_telegram_tguser_change' p.id %}"><b>{{ p.name }}</b></a><div class="d-mute">{% yq "dash_top_line" e=p.events %}</div></div><div class="d-n"><b>{{ p.points }}</b></div></div>{% endfor %}
       </section>
       {% endif %}
     </div>

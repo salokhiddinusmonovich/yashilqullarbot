@@ -23,7 +23,7 @@ def check(c, m):
     global ok; assert c, m; ok += 1; print("  ✓", m)
 
 LONG, LINK = "Abdurahmonova Shahzodaxon Muhammadamin qizi", "https://t.me/yashilqollarbot?start=qr_6209973910"
-ARGS = {"hello": {}, "shot": {"pts": 30}, "points": {"pts": 30, "balance": 1230}, "invite": {"bonus": 10}, "events": {}, "about": {"count": "4000+"},
+ARGS = {"hello": {}, "invite": {"bonus": 10}, "events": {}, "about": {"count": "4000+"},
         "profile": dict(name=LONG, line="Koordinator · Toshkent shahri", balance=110, attended=8, levels=("a", "b", "c")), "qr": dict(link=LINK, name=LONG)}
 check(set(ARGS) == set(C.SCENES), "проверены все картинки")
 for when in ("newyear", "winter", "spring", "summer", "autumn"):
@@ -49,13 +49,13 @@ class Cfg:
     class tg_bot: admin_ids = []
 bot = Bot(token="123456:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"); bot["config"] = Cfg
 def go(coro): LOG.clear(); return asyncio.run(coro)
-go(C.send_to(bot, 1, "shot", "hi", lang="uz", pts=30)); check(isinstance(LOG[0][1], types.InputFile) and LOG[0][2] == "hi", "первый раз картинка загружается")
-go(C.send_to(bot, 1, "shot", "hi", lang="uz", pts=30)); check(LOG[0][1] == "ID", "второй раз уходит по file_id")
-go(C.send_to(bot, 1, "points", "hi", lang="uz", pts=30, balance=5)); go(C.send_to(bot, 1, "points", "hi", lang="uz", pts=30, balance=5)); check(LOG[0][1] != "ID", "личная картинка каждый раз новая")
+go(C.send_to(bot, 1, "invite", "hi", lang="uz", bonus=10)); check(isinstance(LOG[0][1], types.InputFile) and LOG[0][2] == "hi", "первый раз картинка загружается")
+go(C.send_to(bot, 1, "invite", "hi", lang="uz", bonus=10)); check(LOG[0][1] == "ID", "второй раз уходит по file_id")
+go(C.send_to(bot, 1, "profile", "hi", lang="uz", **ARGS["profile"])); go(C.send_to(bot, 1, "profile", "hi", lang="uz", **ARGS["profile"])); check(LOG[0][1] != "ID", "личная картинка каждый раз новая")
 go(C.send_to(bot, 1, "hello", "x" * 1500, "KB", lang="uz")); check([x[0] for x in LOG] == ["photo", "text"] and LOG[0][2:] == (None, None) and LOG[1][3] == "KB", "длинный текст уходит вторым сообщением, кнопки с ним")
-FAIL.append(exceptions.BadRequest("no")); go(C.send_to(bot, 1, "shot", "hi", "KB", lang="uz", pts=30)); check(LOG == [("text", None, "hi", "KB")], "картинка не ушла — человек получает текст с кнопками")
+FAIL.append(exceptions.BadRequest("no")); go(C.send_to(bot, 1, "invite", "hi", "KB", lang="uz", bonus=10)); check(LOG == [("text", None, "hi", "KB")], "картинка не ушла — человек получает текст с кнопками")
 FAIL[0] = exceptions.BotBlocked("x")
-try: go(C.send_to(bot, 1, "shot", "hi", lang="uz", pts=30)); check(False, "")
+try: go(C.send_to(bot, 1, "invite", "hi", lang="uz", bonus=10)); check(False, "")
 except exceptions.BotBlocked: check(not LOG, "заблокировал бота — ошибка доходит до вызывающего")
 FAIL.clear()
 
@@ -66,12 +66,12 @@ def press(text):
     go(dp.process_update(types.Update(update_id=1, message={"message_id": 1, "date": 0, "chat": {"id": 7, "type": "private"}, "from": {"id": 7, "is_bot": False, "first_name": "U"}, "text": text,
        "entities": [{"type": "bot_command", "offset": 0, "length": len(text)}] if text[0] == "/" else []})))
     return LOG
-for key, words in dict(btn_events="Kelgusi", btn_qr="QR-kodingiz", btn_shot="+30", btn_invite="havolani", btn_about="yashilqollar.uz", btn_view_profile="&lt;b&gt;").items():
+for key, words in dict(btn_events="Kelgusi", btn_qr="QR-kodingiz", btn_invite="havolani", btn_about="yashilqollar.uz", btn_view_profile="&lt;b&gt;").items():
     r = press(t(key, "uz")); check(len(r) == 1 and r[0][0] == "photo" and words in r[0][2], f"{t(key, 'ru')} → картинка с подписью")
 check(press("/start")[0][0] == "photo", "/start → картинка с приветствием и меню")
 for old in OLD_LABELS["btn_join"]: check("@yqadmin" in press(old)[0][2], f"старая кнопка «{old}» работает")
 labels = [b.text for row in reply.hi_there(True, "ru").keyboard for b in row]
-check(len(labels) == len(set(labels)) == 9 and max(len(r) for r in reply.hi_there(True, "ru").keyboard) == 2, "меню: по две кнопки в ряд, без повторов")
+check(len(labels) == len(set(labels)) == 8 and max(len(r) for r in reply.hi_there(True, "ru").keyboard) == 2, "меню: по две кнопки в ряд, без повторов")
 from tgbot.services import about_bot as A
 check(all(len(x) <= 512 for x in A.DESCRIPTION.values()) and all(len(x) <= 120 for x in A.SHORT.values()), "описания бота укладываются в лимиты Telegram")
 HAVE, SETS = {}, []

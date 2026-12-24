@@ -47,9 +47,7 @@ from tgbot.handlers.impact import register_impact
 from tgbot.handlers.wrapped import register_wrapped
 from tgbot.handlers.birthdays import register_birthdays
 from tgbot.services.birthdays import birthdays_loop
-from tgbot.handlers.shot_only import register_shot_only
 from tgbot.handlers.spots import register_spots, register_spots_start
-from tgbot.handlers.proofs import register_proofs, register_proofs_start, register_proof_photo
 from tgbot.handlers.admin_scan import register_admin_scan
 from tgbot.services.impact_prompt import impact_prompt_loop
 from tgbot.services.wrapped import wrapped_loop
@@ -97,11 +95,9 @@ def register_all_handlers(dp):
     # ── Работает ВСЕГДА, независимо от режима ──
     register_team_groups(dp)         # 👥 группы команды → раздел «Команда» на сайте, /jamoa (раньше ассистента групп)
     register_group_chat(dp)          # 💬 ассистент в группах (@yashilqollarchat) — ПЕРВЫМ: всё из групп только сюда
-    register_birthdays(dp)           # 🎂 ответ с датой рождения и рассылка вопроса — раньше режима скриншотов
-    register_shot_only(dp)           # 📸 временно: в личке обычные люди могут только прислать скриншот (SHOT_ONLY=0 — вернуть бот)
+    register_birthdays(dp)           # 🎂 ответ с датой рождения и рассылка вопроса
     register_admin(dp)               # админ-панель — не относится к Mini App вообще
     register_spots_start(dp)         # t.me/<бот>?start=spot — «📍 Iflos joy» из Mini App (раньше общего /start)
-    register_proofs_start(dp)        # t.me/<бот>?start=proof — «📸 Skrinshot → ball»
     register_user(dp)                # /start — точка входа
     # Язык и инструкция — ДО хендлеров состояний: кнопки «🌐» и «❓»
     # должны срабатывать даже посреди регистрации, а не сохраняться как ответ.
@@ -114,7 +110,6 @@ def register_all_handlers(dp):
     register_impact(dp)              # 📊 /natija — координатор вносит итоги мероприятия (кг, деревья, фото)
     register_wrapped(dp)             # 🎁 /yakun — итоги года
     register_spots(dp)               # 📍 Iflos joy — сообщить о мусорном месте (кнопка меню, /iflos)
-    register_proofs(dp)              # 📸 Skrinshot → ball: карточка основателю ✅ / ❌, /skrinshot
     register_admin_scan(dp)          # 👑 is_admin: отметить на любом мероприятии (скриншот QR, /belgila)
     register_digest(dp)              # 📅 недельный дайджест: /digest, «🔕»
     register_register(dp)            # регистрация — СТАТИКА, всегда через бота,
@@ -154,8 +149,6 @@ def register_all_handlers(dp):
     # состояний ("введите @username") ловят любой текст, и так /start и
     # кнопки меню продолжают работать, даже если админ бросил ввод на полпути.
     register_admin_panel(dp)
-
-    register_proof_photo(dp)         # 📸 картинка в личке, которую никто не ждал, — скриншот на проверку
 
     # 🤖 Любой текст/голосовое, которое никто не обработал, — вопрос помощнику (не молчим).
     register_free_questions(dp)
@@ -223,18 +216,14 @@ async def main():
     asyncio.create_task(wrapped_loop(bot))
     # 🎂 Дни рождения: поздравления, баллы, сообщение основателю (tgbot/services/birthdays.py)
     asyncio.create_task(birthdays_loop(bot))
-    try:                                  # разовая доплата 25 баллов @zenbaxa (23.12.2026), повторно не сработает
-        from app_telegram import proofs as _pf
+    try:                                  # разово: баллы незарегистрированных → app_telegram/held_points.py
+        from app_telegram import held_points
         from asgiref.sync import sync_to_async as _s2a
-        await _s2a(_pf.topup_once_20261223)()
-        await _s2a(_pf.fix_price_once_20261223)()
-        if await _s2a(_pf._r().set)("proof:report:20261223", 1, nx=True):
-            rows = await _s2a(_pf.approved_at5_today)()
-            text = "📸 Bugun 5 ball bilan tasdiqlangan skrinshotlar (endi narx 30):\n" + ("\n".join(f"#{i} {n} @{u}" for n, u, i in rows) or "yo'q")
-            for tg in [m.tg_id for m in await _s2a(_pf.moderators_for)() if (m.username or "").lstrip("@").lower() == "salo_kh"]:
-                await bot.send_message(tg, text)
+        moved = await _s2a(held_points.move_old_once)()
+        if moved:
+            logging.getLogger(__name__).warning("held points moved: %s", moved)
     except Exception:
-        logging.getLogger(__name__).exception("proof topup")
+        logging.getLogger(__name__).exception("held points")
 
     try:                                  # разово: регион, вписанный от руки, → код из списка (app_telegram/region_fix.py)
         from app_telegram.region_fix import fix_handwritten

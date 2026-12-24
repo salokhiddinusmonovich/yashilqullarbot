@@ -1,9 +1,8 @@
-"""🎂 Дни рождения: дата в ответе при режиме скриншотов, поздравление, баллы, сообщение основателю, рассылка вопроса."""
+"""🎂 Дни рождения: дата в ответе на вопрос бота, поздравление, баллы, сообщение основателю, рассылка вопроса."""
 import os, sys, asyncio
 from datetime import date, datetime, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
-os.environ["SHOT_ONLY"] = "1"; os.environ["PROOF_MODERATORS"] = "salo_kh,shahlo_zarifova"
 import django; django.setup()
 from django.core.management import call_command
 call_command("migrate", run_syncdb=True, verbosity=0)
@@ -60,15 +59,13 @@ mk = lambda tg, name, **k: TGUser.objects.create(tg_id=tg, fullname=name, **k)
 salo = mk(1, "Salokh U", username="salo_kh", role="Founder"); mk(2, "Shahlo Z", username="shahlo_zarifova")
 a = mk(10, "Aziza Karimova", username="aziza", balance=5); b = mk(11, "Bek <b>Aliyev"); web = TGUser.objects.create(fullname="Sayt Odam", email="s@s.uz", birth_date=date(1990, 3, 15))
 
+L._sync.sadd("bday:asked", 10)
 say(10, "15 mart 2008"); a.refresh_from_db()
-check(a.birth_date == date(2008, 3, 15) and OUT[0][1] == t("bday_saved", "uz", date="15.03.2008"), "режим скриншотов: дата в сообщении сохраняется")
+check(a.birth_date == date(2008, 3, 15) and OUT[0][1] == t("bday_saved", "uz", date="15.03.2008"), "бот спросил → дата в сообщении сохраняется")
 say(10, "15 mart"); check(OUT[0][1] == t("bday_bad", "uz"), "без года — просим написать с годом")
 say(10, "14.03.2008"); a.refresh_from_db(); check(a.birth_date == date(2008, 3, 14), "ошибся — можно прислать ещё раз")
-async def stuck(uid): await dp.current_state(chat=uid, user=uid).set_state("RegisterState:email")
-asyncio.run(stuck(10)); say(10, "15.03.2008"); a.refresh_from_db(); check(a.birth_date == date(2008, 3, 15), "незаконченный шаг прежнего бота ответу не мешает")
-say(10, "salom"); check("30" in OUT[0][1], "обычный текст — по-прежнему просьба о скриншоте")
-say(10, "/start"); check("30" in OUT[0][1], "/start не изменился")
-say(77, "15.03.2008"); check("30" in OUT[0][1] and not TGUser.objects.filter(tg_id=77).exists(), "незарегистрированному — просьба о скриншоте, никого не создаём")
+say(10, "15.03.2008"); a.refresh_from_db(); check(a.birth_date == date(2008, 3, 15), "и ещё раз")
+say(77, "15.03.2008"); check(OUT and not TGUser.objects.filter(tg_id=77).exists(), "незарегистрированному — начинаем анкету, никого не создаём")
 say(10, "01.01.2009", chat={"id": -100, "type": "supergroup", "title": "x"}); a.refresh_from_db(); check(a.birth_date == date(2008, 3, 15), "даты в группах не трогаем")
 
 check(greet(2027, 3, 15, 8, 0) == 0 and greet(2027, 3, 15, 22, 5) == 0, "ночью не поздравляем")
@@ -94,7 +91,7 @@ OUT.clear(); asyncio.run(BD.offer_once(bot)); first = list(OUT); OUT.clear(); as
 total = TGUser.objects.filter(tg_id__isnull=False, birth_date=None).count()
 check(total == 8 and not OUT and {x[0] for x in first} == {1} and str(total) in first[1][1] and first[1][2], "основателю один раз приходит превью с числом получателей и кнопкой")
 asyncio.run(BD.ask_due(bot)); check(not OUT, "без кнопки никому ничего не уходит")
-say(10, "/tugilgan_kun"); check("30" in OUT[0][1], "волонтёр рассылку вызвать не может"); tap(10, "bdall:go"); check(not L._sync.get("bday:ask:on"), "и чужое нажатие кнопки не работает")
+say(10, "/tugilgan_kun"); check(not [x for x in OUT if x[2] and "bdall" in str(x[2])], "волонтёр рассылку вызвать не может"); tap(10, "bdall:go"); check(not L._sync.get("bday:ask:on"), "и чужое нажатие кнопки не работает")
 tap(2, "bdall:go"); check(not L._sync.get("bday:ask:on"), "даже второй модератор")
 tap(1, "bdall:no"); check(OUT[-1][1] == t("bday_all_later", "uz") and not L._sync.get("bday:ask:on"), "«Не сейчас» — не отправляем")
 L._sync.sadd("bday:asked", 20)
@@ -117,8 +114,8 @@ say(2, "/kuzat @some_nick"); check(not L._sync.hgetall("bday:watch"), "/kuzat �
 TGUser.objects.filter(tg_id=23).update(username="Some_Nick")
 say(1, "/kuzat @some_nick"); check(OUT[0][1] == t("bday_watch_on", "uz", u="some_nick") and len(OUT) == 1, "следим")
 say(1, "/kuzat"); check("@some_nick" in OUT[0][1], "список")
-say(23, "02.03.2004"); check([x[0] for x in OUT] == [23, 1] and "@SOME_NICK" in OUT[1][1] and "02.03.2004" in OUT[1][1] and OUT[0][1] == t("bday_saved", "uz", date="02.03.2004"), "написал дату → основателю большое сообщение, человеку — обычный ответ")
-say(22, "02.03.2004"); check([x[0] for x in OUT] == [22], "про остальных — без отдельного сообщения")
+say(23, "02.03.2004"); check({x[0] for x in OUT[:-1]} == {23} and OUT[-1][0] == 1 and "@SOME_NICK" in OUT[-1][1] and "02.03.2004" in OUT[-1][1] and OUT[0][1] == t("bday_saved", "uz", date="02.03.2004"), "написал дату → основателю большое сообщение, человеку — обычный ответ")
+say(22, "02.03.2004"); check({x[0] for x in OUT} == {22}, "про остальных — без отдельного сообщения")
 say(1, "/kuzat @some_nick"); check(OUT[0][1] == t("bday_watch_off", "uz", u="some_nick"), "повтор команды — отмена")
 say(1, "/kuzat @some_nick"); check("02.03.2004" in OUT[-1][1], "дата уже есть — показываем сразу"); say(1, "/kuzat @some_nick")
 say(1, "/kuzat @nobody_here"); check(OUT[-1][1] == t("bday_watch_unknown", "uz", u="nobody_here"), "ника нет в базе — предупреждаем")
@@ -134,6 +131,7 @@ def gate(text, uid):
         try: await mw.on_pre_process_message(m, {}); return True
         except CancelHandler: return False
     return asyncio.run(go())
+L._sync.srem("bday:asked", 10)
 check(gate("15.03.2008", 24) and not gate("salom", 24) and not gate("15.03.2008", 10), "не подписан на канал: ответ на наш вопрос не теряем, остальное — как раньше")
 for k, v in TEXTS.items():
     if k.startswith("bday_"): assert all(v.get(l) for l in ("uz", "ru", "en")), k

@@ -2,7 +2,6 @@
 import os, sys, asyncio, re
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
-os.environ["PROOF_MODERATORS"] = "salo_kh,shahlo_zarifova"
 import django; django.setup()
 from django.core.management import call_command
 call_command("migrate", run_syncdb=True, verbosity=0)
@@ -12,7 +11,7 @@ from aiogram import Bot, Dispatcher, types
 from aiogram.contrib.fsm_storage.memory import MemoryStorage
 from app_telegram.models import TGUser
 from tgbot import guide_texts as G
-from tgbot.handlers import help as H, shot_only
+from tgbot.handlers import help as H
 from tgbot.i18n import LANGS, current_lang, t
 import bot as B
 OUT = []
@@ -45,13 +44,12 @@ TGUser.objects.create(tg_id=3, fullname="Koord", role="coordinator")
 TGUser.objects.create(tg_id=4, fullname="Vol")
 
 say(1, t("btn_guide", "ru")); check(len(OUT) == 1 and set(buttons()) == {f"gd:{s}" for s in G.SECTIONS} | {"ask:start"}, "основатель: по кнопке все разделы")
-say(2, "/help"); check(buttons() == ["gd:shots"] + BASE, "модератор-волонтёр: скриншоты и общие разделы")
+say(2, "/help"); check(buttons() == BASE, "волонтёр без роли: общие разделы")
 say(3, "/help"); check(buttons() == ["gd:staff"] + BASE, "координатор: день мероприятия")
 say(4, "/help"); check(buttons() == BASE and "+10" in OUT[0][0], "волонтёр: 3 шага и только общие разделы")
 tap(4, "gd:send"); check(buttons() == BASE and "/send" not in OUT[0][0], "чужой раздел по кнопке не открыть")
-tap(1, "gd:shots"); check("+30" in OUT[0][0] and buttons() == ["gd:home"], "раздел открывается, есть «все разделы»")
+tap(1, "gd:points"); check("+10" in OUT[0][0] and buttons() == ["gd:home"], "раздел открывается, есть «все разделы»")
 tap(1, "gd:home"); check(len(buttons()) == len(G.SECTIONS) + 1, "«все разделы» возвращает список")
-shot_only.ON = True; say(1, "/help"); check("⚠️" in OUT[0][0], "режим скриншотов: сказано, что меню у волонтёров выключено"); shot_only.ON = False
 
 check(set(G.SECTIONS) | {"home"} == set(G.BUTTONS), "у каждого раздела есть кнопка")
 known = {c for h in dp.message_handlers.handlers for f in h.filters or [] for c in getattr(f.filter, "commands", [])}

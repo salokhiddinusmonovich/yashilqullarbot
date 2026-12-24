@@ -459,10 +459,8 @@ async def site_link_decision(call: types.CallbackQuery):
         await call.message.edit_text(t(error))
         return
     await call.message.edit_text(t("link_success", name=escape(user.fullname or "")))
-    from . import shot_only
-    if not await shot_only._for_people(call):          # в режиме скриншотов ни меню, ни анкеты нет
-        await call.message.answer(t("main_menu"), reply_markup=reply.hi_there(user.is_admin))
-        await offer(call.message, user)
+    await call.message.answer(t("main_menu"), reply_markup=reply.hi_there(user.is_admin))
+    await offer(call.message, user)
 
 
 def register_link_account_handlers(dp: Dispatcher):

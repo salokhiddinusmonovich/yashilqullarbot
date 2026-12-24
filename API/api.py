@@ -227,7 +227,7 @@ class CreateLoginTokenView(views.APIView):
 class TelegramLinkView(views.APIView):
     """
     POST /me/telegram-link/ → { deep_link } — привязать Telegram к аккаунту сайта.
-    Ник руками не спрашиваем: его можно написать чужой, а по нику даются права (PROOF_MODERATORS).
+    Ник руками не спрашиваем: его можно написать чужой, а по нику бот находит человека.
     Человек открывает ссылку, подтверждает в боте — tg_id и ник приходят от самого Telegram.
     409 — уже привязан. Готово — GET /me/ вернёт tg_id.
     """
