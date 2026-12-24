@@ -1,4 +1,4 @@
-"""🎁 Баллы, которые ждали регистрации: приходят один раз; перенос старых записей; картинка в личке не остаётся без ответа."""
+"""🎁 Баллы, которые ждали регистрации: приходят один раз; картинка в личке не остаётся без ответа."""
 import os, sys, asyncio
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ["DJANGO_SETTINGS_MODULE"] = "test_settings"; os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
@@ -18,13 +18,8 @@ import bot as B
 ok = 0
 def check(c, m):
     global ok; assert c, m; ok += 1; print("  ✓", m)
-def old(pid, tg, **kw):
-    r.hset(f"proof:{pid}", mapping={"tg": tg, "uid": 0, "points": 30, "status": "approved", **kw}); r.zadd(f"proof:guest:{tg}", {pid: pid})
-old(1, 50); old(2, 50); old(3, 50, status="new"); old(4, 50, status="rejected"); old(5, 50, status="revoked"); old(6, 50, credited=1)
-here = TGUser.objects.create(tg_id=60, fullname="Bor", balance=5); old(7, 60)
+r.hset(H.KEY, 50, 60)
 
-check(H.move_old_once() == 90 and H.move_old_once() == 0 and r.hget(H.KEY, 50) == "60", "переносим только одобренное и не выданное, один раз")
-here.refresh_from_db(); check(here.balance == 35 and not r.hexists(H.KEY, 60), "кто уже в базе — баллы сразу")
 new = TGUser.objects.create(tg_id=50, fullname="Yangi"); new.refresh_from_db()
 check(new.balance == 60 and SENT == [(50, t("held_claimed", "uz", pts=60))], "зарегистрировался → баллы и сообщение")
 new.fullname = "Yangi A"; new.save(); check(H.claim(new) == 0 and TGUser.objects.get(pk=new.pk).balance == 60, "второй раз не начисляем")

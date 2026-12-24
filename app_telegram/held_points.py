@@ -47,21 +47,3 @@ def on_user_saved(sender, instance, created, update_fields=None, **kw):
         except Exception:
             logging.getLogger(__name__).exception("held points tg=%s", instance.tg_id)
     transaction.on_commit(run)
-
-
-def move_old_once() -> int:
-    """Разово: одобренные раньше баллы незарегистрированных → points:held. Убрать после первого запуска на сервере."""
-    from .models import TGUser
-    r, moved = _r(), 0
-    for key in r.scan_iter("proof:guest:*"):
-        tg = int(key.rsplit(":", 1)[1])
-        for pid in r.zrange(key, 0, -1):
-            rec = f"proof:{pid}"
-            if r.hget(rec, "status") == "approved" and r.hsetnx(rec, "credited", 1):
-                points = int(r.hget(rec, "points") or 0)
-                r.hincrby(KEY, tg, points)
-                moved += points
-        user = TGUser.objects.filter(tg_id=tg).first()
-        if user:
-            claim(user)
-    return moved

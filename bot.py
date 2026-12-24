@@ -216,15 +216,6 @@ async def main():
     asyncio.create_task(wrapped_loop(bot))
     # 🎂 Дни рождения: поздравления, баллы, сообщение основателю (tgbot/services/birthdays.py)
     asyncio.create_task(birthdays_loop(bot))
-    try:                                  # разово: баллы незарегистрированных → app_telegram/held_points.py
-        from app_telegram import held_points
-        from asgiref.sync import sync_to_async as _s2a
-        moved = await _s2a(held_points.move_old_once)()
-        if moved:
-            logging.getLogger(__name__).warning("held points moved: %s", moved)
-    except Exception:
-        logging.getLogger(__name__).exception("held points")
-
     try:                                  # разово: регион, вписанный от руки, → код из списка (app_telegram/region_fix.py)
         from app_telegram.region_fix import fix_handwritten
         from asgiref.sync import sync_to_async as _s2a_rf
