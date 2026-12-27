@@ -104,7 +104,7 @@ tap(1, "bdall:go"); check(not [x for x in OUT if x[0] == 24], "повторно�
 # ── повторный вопрос ──
 def again(days, hour=12): OUT.clear(); return asyncio.run(BD.ask_again(bot, T0.replace(hour=hour) + timedelta(days=days)))
 T0 = timezone.localtime(); again_to = lambda: sorted(x[0] for x in OUT)
-check(again(2) == 0 and again(3.5, 3) == 0, "раньше трёх дней и ночью не напоминаем")
+check(again(2) == 0 and again(4, 3) == 0, "раньше трёх дней и ночью не напоминаем")
 say(25, "01.02.2005"); check(again(4) == 5 and again_to() == [1, 2, 22, 23, 24] and not L._sync.hexists("bday:again", 25), "через 3 дня — только тем, кто не ответил")
 check(t("bday_again", "ru", pts=10) in [x[1] for x in OUT], "на языке человека")
 check(again(5) == 0 and again(10) == 0, "потом неделю тихо"); BLOCKED.add(24)
