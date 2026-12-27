@@ -56,7 +56,7 @@ async def check(bot, tg_id: int, fresh: bool = False) -> bool:
 
 
 async def remember_start(tg_id: int, args: str):
-    """Запомнить, с какой ссылкой человек пришёл (вход с сайта, QR, «пригласи друга», «Iflos joy»)."""
+    """Запомнить, с какой ссылкой человек пришёл (вход с сайта, QR, «пригласи друга»)."""
     try:
         await _aclient().set(f"sub:start:{tg_id}", args or "", ex=86400)
     except Exception:

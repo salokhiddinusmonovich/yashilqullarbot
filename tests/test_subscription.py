@@ -12,7 +12,7 @@ from aiogram.utils import exceptions
 from tgbot.i18n import current_lang, t
 from tgbot.services import subscription as S
 from tgbot.middlewares.subscription import SubscriptionMiddleware
-from tgbot.handlers import subscriptions as H, start as ST, spots as SPH
+from tgbot.handlers import subscriptions as H, start as ST
 current_lang.set("uz")
 ok = 0
 def check(c, m):
@@ -87,16 +87,6 @@ async def main():
     # кэш: второй раз Telegram не спрашиваем
     CALLS.clear()
     check(await passes(mw.on_pre_process_message(msg(10, "hi"), {})) and CALLS == [], "подписан: проходит, из кэша без запроса в Telegram")
-
-    # ?start=spot → после подписки сразу «Iflos joy»
-    MEMBERS[12] = "left"
-    await passes(mw.on_pre_process_message(msg(12, "/start spot"), {}))
-    spot = []
-    async def fake_spot_start(message, state): spot.append(message.from_user.id)
-    SPH.spot_start = fake_spot_start
-    MEMBERS[12] = "administrator"
-    await H.check_subscription(cb(12, "check_subscription"), dp.current_state(chat=12, user=12))
-    check(spot == [12], "start=spot → после подписки сразу форма «Iflos joy»")
 
     # статусы
     for st, exp in (("creator", True), ("administrator", True), ("member", True), ("left", False), ("kicked", False)):

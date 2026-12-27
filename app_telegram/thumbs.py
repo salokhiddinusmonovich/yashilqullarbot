@@ -36,7 +36,7 @@ def thumb_url(field, width: int = 800) -> str | None:
 
 
 def thumb_rel_url(rel: str, width: int) -> str:
-    """То же для файла по пути в MEDIA_ROOT (фото «Iflos joy», итогов мероприятий): URL уменьшенной копии."""
+    """То же для файла по пути в MEDIA_ROOT (фото итогов мероприятий): URL уменьшенной копии."""
     src = Path(settings.MEDIA_ROOT) / rel
     dst_rel = Path("thumbs") / f"{width}" / Path(rel).with_suffix(".jpg")
     dst = Path(settings.MEDIA_ROOT) / dst_rel

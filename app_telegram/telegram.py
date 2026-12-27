@@ -88,7 +88,7 @@ def send_documents_in_background(docs: list, on_done=None):
 
 
 def run_with_bot_in_background(fn):
-    """fn(bot) — async-функция бота (например, карточка «Iflos joy» модераторам) в фоновом потоке."""
+    """fn(bot) — async-функция бота (например, сообщение модераторам) в фоновом потоке."""
     async def go():
         bot = Bot(token=BOT_TOKEN, parse_mode="HTML")
         try:

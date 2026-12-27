@@ -30,7 +30,7 @@ from rest_framework import status, views
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from app_telegram import birth, certificates, cv, dashboard, districts, impact, referrals, services, spots, waitlist, wrapped
+from app_telegram import birth, certificates, cv, dashboard, districts, impact, referrals, services, waitlist, wrapped
 from app_telegram.models import TGUser, EcoProject, ProjectParticipation
 from app_telegram.telegram import send_in_background, is_channel_member
 from app_telegram.thumbs import thumb_url
@@ -157,14 +157,6 @@ def my_impact(user) -> dict:
     return {**impact.share_of(user), "photos": impact.recent_photos(limit=8, pids=pids)}
 
 
-def spots_summary(user) -> dict:
-    """🗺 Эко-карта на главной: сколько мест ждут уборки, сколько убрано, сколько сообщил я."""
-    items = spots.all_spots()
-    return {"open": sum(1 for s in items if s["status"] in ("accepted", "planned")),
-            "cleaned": sum(1 for s in items if s["status"] == "cleaned"),
-            "mine": sum(1 for s in items if s.get("uid") == user.id)}
-
-
 def wrapped_info(user, lang):
     """🎁 Итоги года: {year, url} — когда доступны (декабрь–январь; админам — всегда, как превью)."""
     preview = wrapped.can_preview(user)
@@ -216,7 +208,6 @@ def bootstrap_data(request, user: TGUser, lang: str = None):
         "community": community_stats(),
         "impact": my_impact(user),
         "wrapped": wrapped_info(user, lang),
-        "spots": spots_summary(user),
         "regions": [[code, region_label(code, lang)] for code in TGUser.Region.values],
     }
 
@@ -933,111 +924,5 @@ class PublicImpactView(views.APIView):
     def get(self, request):
         limit = min(int(request.query_params.get("limit") or 24), 60)
         resp = Response({**impact.totals(), "items": impact.recent_photos(limit=limit)})
-        resp["Cache-Control"] = "public, max-age=300"
-        return resp
-
-
-# ─────────────────────────── 📍 Iflos joy / 🗺 эко-карта ───────────────────────────
-
-class SpotsView(_Auth):
-    """
-    GET  /webapp/spots/ — точки для эко-карты: проверенные всем + свои (любой статус).
-    POST /webapp/spots/ — 📍 сообщить о грязном месте прямо из Mini App (JSON):
-         tokens (1–5 фото, загруженных через /webapp/spots/photo/), lat, lon, size, kind, access, note,
-         force=true (не спрашивать про место рядом)
-         → {result: ok, spot} | near {spot} | not_uz | limit {n} | bad
-    Админам (галочка is_admin) бот присылает ту же карточку, что и из чата.
-    """
-
-    def get(self, request):
-        user = request.user
-        lang = lang_of_sync(user.tg_id) if user.tg_id else "uz"
-        items = [spots.payload(s, lang, user) for s in spots.all_spots() if spots.visible_to(s, user)]
-        return Response({"spots": items})
-
-    def post(self, request):
-        from asgiref.sync import async_to_sync
-        from app_telegram.telegram import run_with_bot_in_background
-        from tgbot.services import geo
-        user = request.user
-        lang = lang_of_sync(user.tg_id) if user.tg_id else "uz"
-        d = request.data
-        tokens = [x for x in (d.get("tokens") or []) if isinstance(x, str)][:spots.MAX_PHOTOS]
-        try:
-            lat, lon = float(d.get("lat")), float(d.get("lon"))
-        except (TypeError, ValueError):
-            return Response({"result": "bad", "field": "location"}, status=status.HTTP_400_BAD_REQUEST)
-        size, kind, access = d.get("size"), d.get("kind"), d.get("access") or "unknown"
-        if not tokens or size not in spots.SIZES or kind not in spots.KINDS or access not in spots.ACCESS:
-            return Response({"result": "bad"}, status=status.HTTP_400_BAD_REQUEST)
-        if not spots.can_report(user.tg_id or user.id):
-            return Response({"result": "limit", "n": spots.PER_DAY})
-        g = async_to_sync(geo.reverse)(lat, lon, lang)
-        if (g and g["country"] and g["country"] != "uz") or (not g and not spots.in_uz_box(lat, lon)):
-            return Response({"result": "not_uz"})
-        if d.get("force") not in (True, "1", "true"):
-            near = spots.near_open(lat, lon)
-            if near:
-                return Response({"result": "near", "spot": spots.payload(near, lang, user)})
-        s = spots.create(user, lat, lon, (g or {}).get("region") or spots.nearest_region(lat, lon), size, kind, access,
-                         (d.get("note") or "")[:500], (g or {}).get("address", ""), tokens=tokens)
-        if not s["photos"]:
-            return Response({"result": "bad", "field": "photos"}, status=status.HTTP_400_BAD_REQUEST)
-
-        async def notify(bot):
-            from tgbot.handlers.spots import notify_moderators
-            await notify_moderators(bot, s, None, user)
-        run_with_bot_in_background(notify)
-        return Response({"result": "ok", "spot": spots.payload(s, lang, user)})
-
-
-class SpotPhotoView(_Auth):
-    """POST /webapp/spots/photo/ (multipart photo) — загрузить одно фото заранее → {token}."""
-
-    def post(self, request):
-        f = request.FILES.get("photo")
-        if not f or f.size > 15 * 1024 * 1024:
-            return Response({"result": "bad"}, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            return Response({"token": spots.save_tmp_photo(request.user.id, f.read())})
-        except Exception:
-            return Response({"result": "bad"}, status=status.HTTP_400_BAD_REQUEST)
-
-
-class SpotConfirmView(_Auth):
-    """POST /webapp/spots/<id>/confirm/ — «да, это то же место, всё ещё грязно» (+1 к подтверждениям)."""
-
-    def post(self, request, pk):
-        s = spots.get(pk)
-        if not s or s["status"] not in spots.OPEN:
-            return Response({"result": "none"}, status=status.HTTP_404_NOT_FOUND)
-        return Response({"result": "ok", "confirms": spots.confirm(pk, request.user.tg_id or -request.user.id)})
-
-
-class SpotView(_Auth):
-    """GET /webapp/spots/<id>/ — место целиком: фото, «до / после», мероприятие."""
-
-    def get(self, request, pk):
-        user = request.user
-        s = spots.get(pk)
-        if not s or not (spots.visible_to(s, user) or spots.can_moderate(user, s)):
-            return Response({"result": "none"}, status=status.HTTP_404_NOT_FOUND)
-        lang = lang_of_sync(user.tg_id) if user.tg_id else "uz"
-        return Response(spots.payload(s, lang, user, full=True))
-
-
-class PublicSpotsView(views.APIView):
-    """GET /spots/ — для сайта: проверенные места (без авторов). Кэш 5 минут."""
-    permission_classes = [AllowAny]
-    authentication_classes = []
-
-    def get(self, request):
-        lang = request.query_params.get("lang") if request.query_params.get("lang") in LANGS else "uz"
-        items = []
-        for s in spots.all_spots(spots.PUBLIC):
-            p = spots.payload(s, lang)
-            p.pop("mine", None)
-            items.append(p)
-        resp = Response({"spots": items, "counts": {k: sum(1 for x in items if x["status"] == k) for k in spots.PUBLIC}})
         resp["Cache-Control"] = "public, max-age=300"
         return resp

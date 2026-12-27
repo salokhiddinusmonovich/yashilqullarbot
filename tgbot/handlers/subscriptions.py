@@ -25,14 +25,10 @@ async def check_subscription(callback: CallbackQuery, state: FSMContext, lang: s
 
     # продолжаем обычный /start ОТ ИМЕНИ ЧЕЛОВЕКА (сообщение с кнопкой — от бота, у него другой from_user)
     from .start import user_start
-    from .spots import spot_start
     msg = callback.message
     msg.from_user = callback.from_user
     args = await sub.pop_start(callback.from_user.id)
-    if args == "spot":                        # «📍 Iflos joy» из Mini App — у него свой /start (register_spots_start)
-        await spot_start(msg, state)
-    else:
-        await user_start(msg, state, lang=lang, _args=args)
+    await user_start(msg, state, lang=lang, _args=args)
 
 
 def register_subscription(dp: Dispatcher):

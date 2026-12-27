@@ -49,11 +49,10 @@ class _Values(dict):
 
 
 def _fill(entry: dict) -> str:
-    from app_telegram import referrals, spots
+    from app_telegram import referrals
     from tgbot.services import birthdays, cert_delivery, digest, impact_prompt, reminders
     return entry[current_lang.get()].format_map(_Values(
-        event_pts=EVENT_POINTS, friend_pts=referrals.BONUS, spot_pts=spots.POINTS_ACCEPTED,
-        clean_pts=spots.POINTS_CLEANED, bday_pts=birthdays.POINTS, bday_h=birthdays.HOUR, remind_h=reminders.REMIND_HOUR,
+        event_pts=EVENT_POINTS, friend_pts=referrals.BONUS, bday_pts=birthdays.POINTS, bday_h=birthdays.HOUR, remind_h=reminders.REMIND_HOUR,
         cert_h=cert_delivery.CERT_HOUR, digest_h=digest.DIGEST_HOUR, impact_h=f"{impact_prompt.AFTER_H:g}"))
 
 

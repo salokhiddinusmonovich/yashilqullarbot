@@ -3,7 +3,7 @@
 
 Только настоящие цифры из базы и Redis, ничего не дорисовываем. Новых колонок в базе нет.
 История баллов нигде не записывается, поэтому собираем её из того, за что баллы дают: мероприятия,
-друзья, дни рождения, грязные места. Чего так не объяснить (правки вручную, старые правила), честно показываем строкой «other»,
+друзья, дни рождения. Чего так не объяснить (правки вручную, старые правила), честно показываем строкой «other»,
 и сумма всегда сходится с балансом.
 """
 from datetime import date, datetime, timedelta
@@ -75,11 +75,8 @@ def ledger(user) -> list:
             for title, d in ProjectParticipation.objects.filter(user=user, status='attended').values_list('project__title', 'project__date')]
     rows += [{"kind": "friend", "points": pts, "title": "", "date": d} for d, pts in _friends(user)]
     rows += [{"kind": "birthday", "points": pts, "title": "", "date": d} for d, pts in _birthdays(user)]
-    for s in spots.all_spots():
-        if s.get("uid") == user.id:
-            pts = (spots.POINTS_ACCEPTED if s.get("pts_acc") else 0) + (spots.POINTS_CLEANED if s.get("pts_clean") else 0)
-            if pts:
-                rows.append({"kind": "spot", "points": pts, "title": s.get("address") or "", "date": _day(s["updated"] or s["created"])})
+    # за сообщения о мусоре (раздел убран): баллы остались, показываем их как «другое»
+    rows += [{"kind": "other", "points": pts, "title": "", "date": _day(ts)} for ts, pts in spots.awards(user.id)]
     return sorted(rows, key=lambda x: x["date"], reverse=True)
 
 
@@ -139,7 +136,7 @@ def user_dashboard(user) -> dict:
     today = timezone.localdate()
     rows = ledger(user)
     sources = []
-    for kind in ("event", "friend", "birthday", "spot"):
+    for kind in ("event", "friend", "birthday"):
         part = [x for x in rows if x["kind"] == kind]
         if part:
             sources.append({"kind": kind, "count": len(part), "points": sum(x["points"] for x in part)})

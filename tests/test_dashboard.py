@@ -115,8 +115,12 @@ check("noresult" not in {x["key"] for x in D.admin_dashboard(30)["todo"]}, "по
 from django.urls import reverse
 home = cl.get("/admin/").content.decode()
 P = "admin:app_telegram_projectparticipation_"
-check(all(reverse(P + n) in home for n in ("report", "certificate", "spots", "assistant")), "все свои страницы есть в меню")
-check(all(cl.get(reverse(P + n)).status_code == 200 for n in ("report", "certificate", "spots", "assistant")), "и все открываются")
+check(all(reverse(P + n) in home for n in ("report", "certificate", "assistant")), "все свои страницы есть в меню")
+check(all(cl.get(reverse(P + n)).status_code == 200 for n in ("report", "certificate", "assistant")), "и все открываются")
+from tgbot.services.lang import _sclient
+_sclient().zadd("spot:all", {1: 1}); _sclient().hset("spot:1", mapping={"uid": c.id, "pts_acc": 1, "pts_clean": 1, "created": 1790000000})
+check([x for x in D.ledger(c) if x["kind"] == "other"][0]["points"] == 15 and "spot" not in {x["kind"] for x in D.ledger(c)}, "баллы за старые сообщения о мусоре остались")
+check("spots/" not in home and cl.get("/admin/app_telegram/projectparticipation/spots/").status_code != 200 and cl.get("/spots/").status_code == 404, "раздела «Грязные места» нет")
 check(cl.get(f"/admin/app_telegram/tguser/{c.id}/delete/").status_code == 200, "страница удаления")
 helper = User.objects.create_user("helper", password="x", is_staff=True)
 hc = Client(); hc.force_login(helper)

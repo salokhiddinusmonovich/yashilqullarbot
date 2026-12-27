@@ -14,6 +14,8 @@ import bot as B
 OUT = []
 async def fake_send(self, chat_id, text, *a, **k): OUT.append(text); return None
 Bot.send_message = fake_send
+async def fake_photo(self, chat_id, photo, caption=None, *a, **k): OUT.append(caption or ''); return None
+Bot.send_photo = fake_photo
 class Cfg:
     class misc: miniapp_url = "https://app.yashilqollar.uz"
     class tg_bot: admin_ids = []
@@ -30,7 +32,7 @@ def upd(text, uid=700):
         "chat": {"id": uid, "type": "private"}, "from": {"id": uid, "is_bot": False, "first_name": "T"},
         **({"entities": [{"type": "bot_command", "offset": 0, "length": len(text.split()[0])}]} if text.startswith("/") else {})}})
 ok = 0
-for text, want in (("📍 Iflos joy", "Iflos joylar"), ("📍 Грязное место", "Iflos joylar"), ("/iflos", "Iflos joylar"), ("/start spot", "1/6")):
+for text, want in (("📍 Iflos joy", "yopildi"), ("📍 Грязное место", "yopildi"), ("/iflos", "yopildi"), ("/start spot", "Test")):
     OUT.clear(); Dispatcher.set_current(dp); Bot.set_current(bot)
     asyncio.run(dp.process_update(upd(text)))
     good = any(want in x for x in OUT)

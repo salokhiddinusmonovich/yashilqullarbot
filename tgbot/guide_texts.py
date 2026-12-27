@@ -72,19 +72,16 @@ SECTIONS = {
         "uz": "⭐ <b>Ball qanday yig'iladi</b>\n\n"
               "<b>+{event_pts}</b> tadbirga kelganingiz uchun\n"
               "<b>+{friend_pts}</b> do'stingiz uchun: /invite havolasini yuboring, u birinchi marta tadbirga kelganda ball tushadi\n"
-              "<b>+{spot_pts}</b> iflos joy uchun: /iflos, rasm va joylashuv. Tozalansa yana <b>+{clean_pts}</b>\n"
               "<b>+{bday_pts}</b> tug'ilgan kuningizda\n\n"
               "Balans: {btn_profile} → {btn_view_profile}",
         "ru": "⭐ <b>За что дают баллы</b>\n\n"
               "<b>+{event_pts}</b> за приход на мероприятие\n"
               "<b>+{friend_pts}</b> за друга: отправьте ему ссылку из /invite, баллы придут, когда он впервые будет на мероприятии\n"
-              "<b>+{spot_pts}</b> за грязное место: /iflos, фото и геолокация. Когда его уберут, ещё <b>+{clean_pts}</b>\n"
               "<b>+{bday_pts}</b> в день рождения\n\n"
               "Баланс: {btn_profile} → {btn_view_profile}",
         "en": "⭐ <b>How to earn points</b>\n\n"
               "<b>+{event_pts}</b> for coming to an event\n"
               "<b>+{friend_pts}</b> for a friend: send them your /invite link, points arrive when they first attend an event\n"
-              "<b>+{spot_pts}</b> for a dirty spot: /iflos, photo and location. Once it's cleaned, <b>+{clean_pts}</b> more\n"
               "<b>+{bday_pts}</b> on your birthday\n\n"
               "Balance: {btn_profile} → {btn_view_profile}",
     },

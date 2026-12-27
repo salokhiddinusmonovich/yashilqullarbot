@@ -27,6 +27,6 @@
 </aside>
 <div class="veil" data-menu></div>
 <nav class="tabs" aria-label="{% yq 'nav_menu' %}">
-  {% for r in yq_nav.tabs %}<a href="{{ r.url }}"{% if r.on %} aria-current="page"{% endif %}><svg class="ic"><use href="#i-{{ r.icon }}"/></svg>{% if r.n %}<i>{{ r.n }}</i>{% endif %}<span>{{ r.title }}</span></a>{% endfor %}
+  {% for r in yq_nav.tabs %}<a href="{{ r.url }}"{% if r.on %} aria-current="page"{% endif %}><svg class="ic"><use href="#i-{{ r.icon }}"/></svg><span>{{ r.title }}</span></a>{% endfor %}
   <button type="button" data-menu><svg class="ic"><use href="#i-menu"/></svg><span>{% yq "nav_menu" %}</span></button>
 </nav>

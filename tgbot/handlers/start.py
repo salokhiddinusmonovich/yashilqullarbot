@@ -72,10 +72,6 @@ async def user_start(
         # берём ту, с которой человек пришёл, иначе «Пригласи друга» терял приглашение
         from tgbot.services import subscription as sub
         args = await sub.pop_start(message.from_user.id)
-        if args == "spot":
-            from .spots import spot_start
-            await spot_start(message, state)
-            return
 
     await state.finish()
 
