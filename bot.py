@@ -58,6 +58,7 @@ from tgbot.handlers.language import register_language
 from tgbot.handlers.miniapp import register_miniapp, setup_menu_button
 from tgbot.services.about_bot import setup_descriptions
 from tgbot.middlewares.environment import EnvironmentMiddleware
+from tgbot.middlewares.feedback import FeedbackWaitMiddleware
 from tgbot.middlewares.i18n import I18nMiddleware
 from tgbot.middlewares.subscription import SubscriptionMiddleware
 
@@ -85,6 +86,8 @@ def register_all_middlewares(dp, config):
     dp.setup_middleware(EnvironmentMiddleware(config=config))
     dp.setup_middleware(I18nMiddleware())      # язык юзера → t("...") в хендлерах
     dp.setup_middleware(SubscriptionMiddleware())  # 📢 без подписки на @yashilqollar бот не работает (после i18n — текст на языке человека)
+
+    dp.setup_middleware(FeedbackWaitMiddleware())  # 💬 давно ждём комментарий к отзыву, а пишут о другом
 
 
 def register_all_filters(dp):
@@ -216,6 +219,15 @@ async def main():
     asyncio.create_task(wrapped_loop(bot))
     # 🎂 Дни рождения: поздравления, баллы, сообщение основателю (tgbot/services/birthdays.py)
     asyncio.create_task(birthdays_loop(bot))
+    try:                                  # разово: даты рождения из комментариев к отзывам → в профиль (app_telegram/feedback_dates.py)
+        from app_telegram.feedback_dates import move_dates
+        from asgiref.sync import sync_to_async as _s2a_fd
+        n = await _s2a_fd(move_dates)()
+        if n:
+            logging.getLogger(__name__).warning("feedback dates: %s", n)
+    except Exception:
+        logging.getLogger(__name__).exception("feedback dates")
+
     try:                                  # разово: регион, вписанный от руки, → код из списка (app_telegram/region_fix.py)
         from app_telegram.region_fix import fix_handwritten
         from asgiref.sync import sync_to_async as _s2a_rf

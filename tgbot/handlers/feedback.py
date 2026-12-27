@@ -1,8 +1,12 @@
+import time
+from datetime import timedelta
+
 from aiogram import types, Dispatcher
 from aiogram.dispatcher import FSMContext
 from aiogram.dispatcher.filters.state import State, StatesGroup
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from asgiref.sync import sync_to_async
+from django.utils import timezone
 from html import escape
 
 from tgbot.i18n import t
@@ -13,6 +17,22 @@ from ..keyboards.known_buttons import is_menu_button_text
 
 class FeedbackStates(StatesGroup):
     waiting_for_comment = State()
+
+
+COMMENT_HOURS = 24          # столько ждём комментарий после оценки
+
+
+def comment_expired(data: dict) -> bool:
+    """Оценку поставили давно (или ещё до появления rated_at) — следующее сообщение уже не комментарий."""
+    return time.time() - data.get("rated_at", 0) > COMMENT_HOURS * 3600
+
+
+@sync_to_async
+def _too_late(project_id: int) -> bool:
+    """Тот же срок, что в приложении: после FEEDBACK_DAYS дней мероприятие уже не оценить."""
+    from app_telegram.dashboard import FEEDBACK_DAYS
+    from app_telegram.models import EcoProject
+    return not EcoProject.objects.filter(id=project_id, date__gte=timezone.now() - timedelta(days=FEEDBACK_DAYS)).exists()
 
 
 def rating_keyboard(project_id: int) -> InlineKeyboardMarkup:
@@ -47,14 +67,18 @@ async def ask_feedback(bot, tg_id: int, project_id: int, project_title: str):
 
 async def process_rating_callback(call: types.CallbackQuery, state: FSMContext):
     _, _, project_id, rating = call.data.split("_", 3)
-    await state.update_data(project_id=int(project_id), rating=int(rating))
+    if await _too_late(int(project_id)):
+        await call.message.edit_text(t("fb_closed"))
+        await call.answer()
+        return
+    await state.update_data(project_id=int(project_id), rating=int(rating), rated_at=time.time())
     await FeedbackStates.waiting_for_comment.set()
 
     await call.message.edit_text(t("fb_ask_comment", rating=rating), reply_markup=skip_comment_keyboard())
     await call.answer()
 
 
-async def _save_feedback_and_notify(bot, tg_id: int, project_id: int, rating: int, comment: str):
+async def _save_feedback_and_notify(bot, tg_id: int, project_id: int, rating: int, comment: str, notify: bool = True):
     """
     Общая часть для «написал комментарий» и «нажал скип» — сохраняет
     фидбек и шлёт уведомление админам. comment может быть пустой строкой,
@@ -69,6 +93,9 @@ async def _save_feedback_and_notify(bot, tg_id: int, project_id: int, rating: in
         user=user, project=project,
         defaults={'rating': rating, 'comment': comment}
     )
+
+    if not notify:
+        return
 
     admin_ids = await sync_to_async(list)(
         TGUser.objects.filter(is_admin=True, tg_id__isnull=False).values_list("tg_id", flat=True)
@@ -90,6 +117,11 @@ async def _save_feedback_and_notify(bot, tg_id: int, project_id: int, rating: in
             await bot.send_message(chat_id=admin_id, text=admin_text)
         except Exception:
             pass
+
+
+async def save_without_comment(bot, tg_id: int, data: dict, notify: bool):
+    if data.get("project_id") and data.get("rating"):
+        await _save_feedback_and_notify(bot, tg_id, data["project_id"], data["rating"], comment="", notify=notify)
 
 
 async def process_comment(message: types.Message, state: FSMContext):

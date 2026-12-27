@@ -670,6 +670,7 @@ TEXTS = {
     },
     "fb_thanks": {"uz": "✅ Rahmat! Fikringizni albatta o'qiymiz.", "ru": "✅ Спасибо! Мы обязательно прочитаем.", "en": "✅ Thank you! We'll read it for sure."},
     "fb_thanks_short": {"uz": "✅ Bahoingiz uchun rahmat!", "ru": "✅ Спасибо за оценку!", "en": "✅ Thanks for rating!"},
+    "fb_closed": {"uz": "Bu tadbirni baholash muddati tugagan. Baribir rahmat 💚", "ru": "Оценить это мероприятие уже нельзя: прошло больше месяца. Всё равно спасибо 💚", "en": "It's too late to rate this event: more than a month has passed. Thank you anyway 💚"},
     "fb_no_comment": {"uz": "(izohsiz)", "ru": "(без комментария)", "en": "(no comment)"},
     "adm_new_feedback": {
         "uz": "📩 <b>Yangi fikr-mulohaza!</b>\n\n👤 <b>Kim:</b> {name} ({uname})\n🚀 <b>Tadbir:</b> {project}\n{stars} <b>({rating}/5)</b>\n\n💬 <i>{comment}</i>",
