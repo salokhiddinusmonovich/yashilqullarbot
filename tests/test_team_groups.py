@@ -171,10 +171,8 @@ check("Bexruz Egamberdiyev" not in site() and TG.members(GID) >= {hid.tg_id}, "�
 imr = TeamMemberYashilQullar.objects.create(id=24, fullname="Ergashev Imronbek", telegram_username="Imronbek_Ergashev", focus="founder")
 user(80, "Imronbek Ergashev", GREEN, username="imronbek_ergashev"); TG.set_member(GID, 80, True); asyncio.run(TS.check_photos(bot, [80]))
 check("Imronbek Ergashev" not in site() and TeamMemberYashilQullar.objects.filter(id=24).exists(), "он среди основателей, поэтому в группах второй раз не показан")
-from app_telegram.team_return import restore
-check(restore() and not restore(), "карточка возвращается один раз")
 back = [m for m in Client().get("/team/").json() if m["id"] == 24]
-check(len(back) == 1 and back[0]["focus"] == "founder" and "Co-founder" in back[0]["bio"] and "ergashev_imronbek" in back[0]["photo"], "снова в /team/: сооснователь с новым фото")
+check(len(back) == 1 and back[0]["focus"] == "founder", "и он снова в /team/ среди основателей")
 # ── смешанная группа: раздел у каждого свой ──
 MG = -5005; chat["id"] = MG; chat["title"] = "Yashil Qo'llar - Media Team"; botm(1, "left", "member")
 c1 = user(81, "Dilnoza Brand", GREEN); c2 = user(82, "Jasur Koord", GREEN, role="coordinator"); c3 = user(83, "Malika Mobi", GREEN)

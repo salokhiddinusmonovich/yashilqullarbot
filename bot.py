@@ -216,14 +216,6 @@ async def main():
     asyncio.create_task(wrapped_loop(bot))
     # 🎂 Дни рождения: поздравления, баллы, сообщение основателю (tgbot/services/birthdays.py)
     asyncio.create_task(birthdays_loop(bot))
-    try:                                  # разово: сооснователь Imronbek снова на сайте, с новым фото (app_telegram/team_return.py)
-        from app_telegram.team_return import restore
-        from asgiref.sync import sync_to_async as _s2a_tr
-        if await _s2a_tr(restore)():
-            logging.getLogger(__name__).warning("team card restored")
-    except Exception:
-        logging.getLogger(__name__).exception("team card restore")
-
     try:                                  # разово: регион, вписанный от руки, → код из списка (app_telegram/region_fix.py)
         from app_telegram.region_fix import fix_handwritten
         from asgiref.sync import sync_to_async as _s2a_rf
