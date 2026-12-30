@@ -49,8 +49,8 @@ check(C.render_for(pa).size == (3508, 2480) and C.render_for(pa).getpixel((2200,
 # граница: последние мероприятия и все будущие — новый вид, более ранние — прежний
 C.NEW_FROM = BORDER
 def at(y, m, d, h=10): return EcoProject.objects.create(title="Plogging", region="tashkent_s", date=datetime(y, m, d, h, tzinfo=tz), is_active=True, location_name="x")
-check([C.design_for(at(*x)) for x in ((2026, 9, 27, 9), (2026, 10, 10, 23), (2026, 10, 11, 0), (2026, 11, 14), (2027, 4, 1))]
-      == ["eski-kuz", "eski-kuz", "kuz", "kuz", "bahor"], "до 11.10.2026 прежний вид, с этого дня новый")
+check([C.design_for(at(*x)) for x in ((2026, 9, 27, 9), (2026, 11, 4, 17), (2026, 11, 13, 23), (2026, 11, 14, 14), (2027, 4, 1))]
+      == ["eski-kuz", "eski-kuz", "eski-kuz", "kuz", "bahor"], "до 14.11.2026 прежний вид, с этого дня новый")
 old = PP.objects.create(user=u, project=at(2026, 9, 27, 9), status="attended")
 check(C.render_for(old).getpixel((10, 10)) == (200, 0, 0) and C.layout("eski-kuz")["name_y"] == 640, "прежний вид берёт картинку и координаты, загруженные тогда в админке")
 old = PP.objects.create(user=u, project=at(2026, 8, 9, 9), status="attended")
