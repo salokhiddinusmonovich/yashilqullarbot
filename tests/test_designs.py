@@ -14,6 +14,8 @@ from PIL import Image
 from app_telegram import certificates as C
 from app_telegram.models import TGUser, EcoProject, ProjectParticipation as PP
 C.CUSTOM = Path(settings.MEDIA_ROOT) / "certificates"; C.DESIGNS = C.CUSTOM / "designs"
+from datetime import date
+BORDER, C.NEW_FROM = C.NEW_FROM, date(2026, 1, 1)      # почти весь сценарий — про новый вид; граница проверяется отдельно
 ok = 0
 def check(c, m):
     global ok; assert c, m; ok += 1; print("  ✓", m)
@@ -43,6 +45,17 @@ pp = PP.objects.create(user=u, project=summ, status="attended")
 check(C.render_for(pp).getpixel((10, 10)) == (255, 220, 0), "летний сертификат рисуется на летнем фоне")
 pa = PP.objects.create(user=u, project=aut, status="attended")
 check(C.render_for(pa).size == (3508, 2480) and C.render_for(pa).getpixel((2200, 60)) == (59, 36, 21), "осенний — на новом осеннем, 300 dpi")
+
+# граница: последние мероприятия и все будущие — новый вид, более ранние — прежний
+C.NEW_FROM = BORDER
+def at(y, m, d, h=10): return EcoProject.objects.create(title="Plogging", region="tashkent_s", date=datetime(y, m, d, h, tzinfo=tz), is_active=True, location_name="x")
+check([C.design_for(at(*x)) for x in ((2026, 9, 27, 9), (2026, 10, 10, 23), (2026, 10, 11, 0), (2026, 11, 14), (2027, 4, 1))]
+      == ["eski-kuz", "eski-kuz", "kuz", "kuz", "bahor"], "до 11.10.2026 прежний вид, с этого дня новый")
+old = PP.objects.create(user=u, project=at(2026, 9, 27, 9), status="attended")
+check(C.render_for(old).getpixel((10, 10)) == (200, 0, 0) and C.layout("eski-kuz")["name_y"] == 640, "прежний вид берёт картинку и координаты, загруженные тогда в админке")
+old = PP.objects.create(user=u, project=at(2026, 8, 9, 9), status="attended")
+check(C.template_path("eski-yoz").parent.name == "old" and C.render_for(old).size == (1754, 1240) and C.layout("eski-yoz")["name_color"] == "#2F7D4F", "без своей картинки — прежний встроенный дизайн")
+C.NEW_FROM = date(2026, 1, 1)
 
 # новый встроенный дизайн: имя, оранжевая точка, QR
 YOU = (255, 106, 61)

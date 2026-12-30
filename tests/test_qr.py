@@ -24,7 +24,7 @@ def check(c, m):
 tz = timezone.get_current_timezone()
 u = TGUser.objects.create(tg_id=10, fullname="aziza rahimova", region="tashkent_s")
 dates = [datetime(2025, 7, 5, 10, tzinfo=tz), datetime(2025, 10, 12, 10, tzinfo=tz), datetime(2025, 12, 20, 10, tzinfo=tz),
-         datetime(2026, 1, 15, 10, tzinfo=tz), datetime(2026, 9, 27, 10, tzinfo=tz)]
+         datetime(2026, 1, 15, 10, tzinfo=tz), datetime(2026, 11, 14, 10, tzinfo=tz)]
 pps = []
 for i, d in enumerate(dates):
     e = EcoProject.objects.create(title=f"Tadbir {i}", region="tashkent_s", date=d, is_active=True, location_name="x")

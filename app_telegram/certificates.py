@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import json
 import os
+from datetime import date
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -64,14 +65,62 @@ SEASON_TEXT = {
 _SEASON_BASE = {
     "name_x": 93, "name_y": 552, "name_max_w": 890, "name_size": 132,
     "date_x": 97, "date_y": 1094, "date_size": 27,
-    "number_x": 268, "number_y": 1094, "number_size": 27,
+    "number_x": 310, "number_y": 1094, "number_size": 27,
     "body_x": 97, "body_y": 776, "body_max_w": 850, "body_size": 28, "body_line": 42, "body_lines": 4,
     "event_x": 97, "event_y": 1000,
     "qr_x": 890, "qr_y": 992, "qr_size": 112,
 }
 SEASON_INK = {"kuz": "#3B2415", "qish": "#0F3A38", "bahor": "#153D31", "yoz": "#0F4029"}
 YOU = "#FF6A3D"                                     # оранжевая точка «это вы»
+# Новый вид — у мероприятий с этой даты (решение основателя, 30.12.2026); у более ранних остаётся прежний.
+# Чтобы сдвинуть границу, достаточно поменять дату.
+NEW_FROM = date(2026, 10, 11)
+OLD = "eski-"                                       # «eski-kuz» — прежний осенний дизайн
 PALM = {"x": 1106, "y": 236, "w": 610.6, "h": 872}  # место ладони на картинке, как PALM в _generate/scene.js
+
+
+# Прежний вид сезонов (cert_assets/seasons/old/<сезон>.png), версия макета 2.
+_OLD_BASE = {
+    "name_x": 575, "name_y": 652, "name_max_w": 760, "name_size": 84,
+    "date_x": 395, "date_y": 1036, "date_size": 26,
+    "number_x": 72, "number_y": 84, "number_size": 18,
+    "body_x": 575, "body_y": 722, "body_max_w": 880, "body_size": 24, "body_line": 34, "body_lines": 4,
+    "qr_x": 72, "qr_y": 100, "qr_size": 124,
+}
+OLD_COLORS = {   # имя, дата/номер, абзац, QR
+    "kuz": ("#B8541C", "#6B5B4A", "#4F4A44", "#8A3B12"),
+    "qish": ("#2F6690", "#56626D", "#44505A", "#1E4A6B"),
+    "bahor": ("#C0506F", "#6F5B64", "#4F4549", "#8E3450"),
+    "yoz": ("#2F7D4F", "#566555", "#434D43", "#1F5A38"),
+}
+
+
+def _old_season(slug: str | None) -> str | None:
+    """«eski-kuz» → «kuz»; не прежний дизайн → None."""
+    season = slug[len(OLD):] if slug and slug.startswith(OLD) else None
+    return season if season in OLD_COLORS else None
+
+
+def _old_png(season: str) -> Path:
+    """Картинка прежнего вида: загруженная тогда в админке, иначе встроенная."""
+    p = _dir(season) / "template.png"
+    return p if p.exists() else ASSETS / "seasons" / "old" / f"{season}.png"
+
+
+def _old_layout(season: str) -> dict:
+    own = _old_png(season).parent == _dir(season)
+    lay = {**DEFAULT_LAYOUT}
+    if not own:
+        name_c, muted, body_c, qr_c = OLD_COLORS[season]
+        lay.update(_OLD_BASE, **BUILTIN_LAYOUT, name_color=name_c, date_color=muted, number_color=muted, body_color=body_c, qr_color=qr_c)
+    try:
+        saved = json.loads((_dir(season) / "layout.json").read_text())
+        # координаты нового вида (версия 3) к прежней картинке не подходят
+        if saved.get("_v") == 2 or (own and "_v" not in saved):
+            lay.update({k: v for k, v in saved.items() if k in DEFAULT_LAYOUT})
+    except (OSError, ValueError, AttributeError):
+        pass
+    return lay
 
 
 def season_builtin(slug: str | None) -> dict | None:
@@ -188,7 +237,15 @@ def delete_design(slug: str):
 
 
 def design_for(project) -> str:
-    """Какой дизайн у мероприятия: привязанный к нему → по месяцу (где есть PNG) → стандартный."""
+    """Какой дизайн у мероприятия: привязанный к нему → по месяцу (где есть PNG) → стандартный.
+    Мероприятие раньше NEW_FROM получает прежний вид своего сезона."""
+    slug = _design_by_date(project)
+    if slug in OLD_COLORS and project.date and timezone.localtime(project.date).date() < NEW_FROM:
+        return OLD + slug
+    return slug
+
+
+def _design_by_date(project) -> str:
     ds = designs()
     for d in ds:
         if project.id in d.get("events", []) and d["ready"]:
@@ -203,6 +260,8 @@ def design_for(project) -> str:
 def layout(slug: str | None = None) -> dict:
     _migrate_legacy()
     slug = slug or FALLBACK
+    if _old_season(slug):
+        return _old_layout(_old_season(slug))
     lay = dict(DEFAULT_LAYOUT)
     builtin = None if has_template(slug) else season_builtin(slug)
     if builtin:
@@ -237,6 +296,8 @@ def reset(slug: str = FALLBACK):
 
 def template_path(slug: str | None = None) -> Path:
     _migrate_legacy()
+    if _old_season(slug):
+        return _old_png(_old_season(slug))
     p = _png(slug or FALLBACK)
     if p.exists():
         return p
@@ -291,6 +352,7 @@ def render(name: str, date_text: str, number: str, lay: dict | None = None, slug
            verify_url: str = "", person: int | None = None) -> Image.Image:
     lay = lay or layout(slug)
     tp = template_path(slug)
+    event_title = _plain(event_title)
     if tp.parent == ASSETS / "seasons":
         return render_season(name, date_text, number, lay, tp, event_title, verify_url, person)
     img = _template(str(tp), tp.stat().st_mtime).copy()
@@ -407,7 +469,6 @@ def render_season(name: str, date_text: str, number: str, lay: dict, tp: Path, e
         d.text((x * k, y * k), text, font=font, fill=color, anchor="ls")
 
     # имя: узбекские апострофы приводим к одному знаку, он есть в шрифте
-    event_title = _plain(event_title)
     for ch in "ʻʼ`‘'":
         name = name.replace(ch, "’")
     name = _plain(name) or "—"
@@ -537,7 +598,7 @@ def render_for(pp) -> Image.Image:
 
 def to_pdf(img: Image.Image) -> bytes:
     buf = BytesIO()
-    img.save(buf, "PDF", resolution=max(150.0, img.width / 11.693), quality=88)      # A4 при любом размере картинки
+    img.save(buf, "PDF", resolution=max(150.0, img.width / 11.693), quality=88 if img.width > 2000 else 92)      # A4 при любом размере картинки
     return buf.getvalue()
 
 
